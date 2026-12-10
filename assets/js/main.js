@@ -25,17 +25,17 @@ if (CONFIG.phone || CONFIG.whatsapp) {
 const header = $(".site-header");
 const mark = $(".mark");
 let ticking = false;
-const update = () => {
+const update = (parallax = true) => {
   ticking = false;
+  // Layout zuerst lesen, dann schreiben (vermeidet erzwungene Reflows)
+  const top = parallax && mark && !reducedMotion.matches ? mark.parentElement.getBoundingClientRect().top : null;
   header.classList.toggle("scrolled", scrollY > 40);
   if (quick) quick.classList.toggle("on", scrollY > 500);
-  if (mark && !reducedMotion.matches) {
-    const r = mark.parentElement.getBoundingClientRect();
-    mark.style.transform = `translateY(calc(-50% + ${(-r.top * 0.06).toFixed(1)}px))`;
-  }
+  if (top !== null) mark.style.transform = `translateY(calc(-50% + ${(-top * 0.06).toFixed(1)}px))`;
 };
-addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
-update();
+addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => update()); } }, { passive: true });
+// Beim Laden kein Layout-Lesen (Parallax erst beim ersten Scrollen) – hält den Seitenaufbau frei
+update(false);
 
 /* Mobiles Menü */
 const btn = $(".menu-btn");

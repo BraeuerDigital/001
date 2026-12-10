@@ -83,22 +83,29 @@ jobs:
         run: |
           mkdir -p lighthouse
           npm install -g --no-audit --no-fund lighthouse@13.8.0 >/dev/null
+          # SEO wird über den Hostnamen der Hauptdomain gemessen (lokal aufgelöst), weil
+          # Fremd-Hosts wie localhost bewusst "noindex" erhalten. Performance/A11y/Best
+          # Practices über localhost (sonst würde "kein HTTPS" angemahnt).
+          echo "127.0.0.1 braeuer.digital" | sudo tee -a /etc/hosts >/dev/null
           # Lighthouse bricht in CI gelegentlich mit NO_NAVSTART ab → bis zu 3 Versuche
           lh() { for t in 1 2 3; do lighthouse "$@" --quiet --chrome-flags="--headless=new --no-sandbox --disable-gpu" && return 0; echo "Versuch $t fehlgeschlagen, wiederhole"; sleep 3; done; return 1; }
           for p in / /leistungen.html /ueber-mich.html /kontakt.html /impressum.html /datenschutz.html; do
             n=$(echo "$p" | tr '/.' '__'); [ "$n" = "_" ] && n=_index
             lh "http://localhost:8080$p" --output=json --output=html --output-path="lighthouse/mobil$n"
             lh "http://localhost:8080$p" --preset=desktop --output=json --output-path="lighthouse/desktop$n.report.json"
+            lh "http://braeuer.digital:8080$p" --only-categories=seo --output=json --output-path="lighthouse/seo$n.json"
           done
           node -e '
             const fs=require("fs"); const rows=[];
+            const load=f=>JSON.parse(fs.readFileSync("lighthouse/"+f));
             for (const f of fs.readdirSync("lighthouse").filter(f=>f.endsWith(".report.json")).sort()) {
-              const r=JSON.parse(fs.readFileSync("lighthouse/"+f)); const c=r.categories; const s=k=>Math.round(c[k].score*100);
-              const a=r.audits;
-              rows.push(`| ${f.replace(".report.json","")} | ${s("performance")} | ${s("accessibility")} | ${s("best-practices")} | ${s("seo")} | ${a["largest-contentful-paint"].displayValue} | ${a["cumulative-layout-shift"].displayValue} | ${a["total-blocking-time"].displayValue} |`);
+              const r=load(f), c=r.categories, a=r.audits, s=x=>Math.round(x.score*100);
+              const page=f.replace(".report.json","").replace(/^(mobil|desktop)/,"");
+              const seo=load("seo"+page+".json");
+              rows.push(`| ${f.replace(".report.json","")} | ${s(c.performance)} | ${s(c.accessibility)} | ${s(c["best-practices"])} | ${s(seo.categories.seo)} | ${a["largest-contentful-paint"].displayValue} | ${a["cumulative-layout-shift"].displayValue} | ${a["total-blocking-time"].displayValue} |`);
             }
-            const t="| Seite | Perf | A11y | Best Pr. | SEO | LCP | CLS | TBT |\n|---|---|---|---|---|---|---|---|\n"+rows.join("\n");
-            console.log(t); fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Lighthouse (localhost, GitHub-Runner)\n"+t+"\n");'
+            const t="| Seite | Perf | A11y | Best Pr. | SEO* | LCP | CLS | TBT |\n|---|---|---|---|---|---|---|---|\n"+rows.join("\n")+"\n\n*SEO gemessen mit Host braeuer.digital";
+            console.log(t); fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Lighthouse (GitHub-Runner)\n"+t+"\n");'
 
       - name: Container-Logs
         if: always()

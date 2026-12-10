@@ -76,7 +76,7 @@ expect_status 405 /kontakt.html -X PUT
 
 echo "== Weiterleitungen"
 expect_redirect() { local p="$1" loc="$2"; shift 2; local h; h=$(head_of "$p" "$@");
-  if echo "$h" | grep -q '^http/1.1 301' && echo "$h" | grep -qx "location: $loc"; then ok "$p → 301 $loc"; else bad "$p → erwartet 301 $loc"; fi; }
+  if echo "$h" | grep -Eq '^http/[0-9.]+ 301' && echo "$h" | grep -qx "location: $loc"; then ok "$p → 301 $loc"; else bad "$p → erwartet 301 $loc"; fi; }
 expect_redirect /kontakt /kontakt.html
 expect_redirect /leistungen /leistungen.html
 expect_redirect /ueber-mich /ueber-mich.html
