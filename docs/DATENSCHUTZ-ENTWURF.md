@@ -1,6 +1,8 @@
 # Entwurf: Anpassung der Datenschutzerklärung an Sliplane/Cloudflare
 
-> **Status: ENTWURF – nicht veröffentlicht. Vor Übernahme in `datenschutz.html` von dir bzw. deiner IT-Rechtskanzlei prüfen lassen.**
+> **Update 11.12.2026:** Der Hosting-Abschnitt wurde in `datenschutz.html` übernommen (Sliplane GmbH, Server in Deutschland/Hetzner, AVV laut Inhaberin akzeptiert; Cloudflare als DNS; Namecheap nur Registrierung). Offen bleiben die Punkte zum Cloudflare-Proxy (falls aktiviert), Proton Mail und die rechtliche Gesamtprüfung.
+>
+> **Ursprünglicher Status: ENTWURF. Vor Übernahme in `datenschutz.html` von dir bzw. deiner IT-Rechtskanzlei prüfen lassen.**
 > Dieser Entwurf ist keine Rechtsberatung und keine Aussage darüber, dass die Website DSGVO-konform ist.
 > Alle Stellen mit **[OFFEN]** müssen vor Veröffentlichung geklärt und ausgefüllt werden. Vertragsdetails, AVV-Status, Rechtsgrundlagen, Speicherfristen und Unterauftragsverarbeiter wurden **nicht** angenommen oder erfunden.
 

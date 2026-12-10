@@ -33,7 +33,7 @@ Besucher ──▶ Cloudflare DNS (zuerst „DNS only“, später Proxy) ──�
 | 1 | GitHub-Repository | **BraeuerDigital/001** (falls es nicht in der Liste steht: *Configure Repository Access* → Zugriff für dieses Repo erlauben → *Refresh List*) |
 | 2 | Branch („Deploy Branch“) | **`main`** |
 | 3 | Projekt | **`braeuer-digital`** (neues Projekt; später kommen dort Umami und das Kundenportal als weitere Services dazu) |
-| 4 | Service-Name | **`website`** – falls die Subdomain `website.sliplane.app` vergeben ist, **`braeuer-digital-website`** |
+| 4 | Service-Name | **`braeuer-digital`** – ergibt die Subdomain `braeuer-digital.sliplane.app`, auf die dein `www`-Eintrag in Cloudflare bereits zeigt |
 | 5 | Server | den vorhandenen **Server L** auswählen (keinen neuen Server anlegen) |
 | 6 | Dockerfile Path | **`Dockerfile`** (liegt im Repository-Root; falls Sliplane einen Pfad mit `/` vorschlägt: `/Dockerfile`) |
 | 7 | Docker Context | **`/`** (Repository-Root, Standardwert) |

@@ -139,7 +139,7 @@ Lighthouse 13.8.0 auf einem GitHub-Actions-Runner gegen den Container (CI-Lauf 4
 ## 9. Offene Punkte
 
 **Rechtlich (Freigabe durch dich/Kanzlei nötig) – Blocker für den Domain-Umzug:**
-1. Datenschutzerklärung: Hosting-Abschnitt auf Sliplane/Cloudflare umstellen ([Entwurf](docs/DATENSCHUTZ-ENTWURF.md)). Der bisherige Text nennt GitHub Pages als Hoster und Namecheap als DNS-Verwalter (DNS liegt aber bereits bei Cloudflare).
+1. Datenschutzerklärung: Hosting-Abschnitt am 11.12.2026 auf Sliplane (Deutschland, AVV akzeptiert), Cloudflare (DNS) und Namecheap (Registrierung) umgestellt. Rechtliche Prüfung durch die Kanzlei empfohlen. **Wird der Cloudflare-Proxy aktiviert, muss der Cloudflare-Absatz erweitert werden** (dann laufen alle Seitenaufrufe inkl. IP über Cloudflare).
 2. AVV/DPA mit Sliplane und Cloudflare, Rechenzentrumsstandort von Server L, Log-Speicherdauer, Drittlandübermittlung Cloudflare.
 3. Ob Proton Mail in der Datenschutzerklärung genannt werden soll.
 

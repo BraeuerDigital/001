@@ -5,14 +5,14 @@ Reihenfolge einhalten. Details zu jedem Schritt stehen in [DEPLOYMENT.md](DEPLOY
 ## A. Vor der Umstellung (Blocker)
 
 - [ ] Pull Request `sliplane` → `main` geprüft, CI grün, Screenshots angesehen
-- [ ] **Datenschutzerklärung** auf Basis von [docs/DATENSCHUTZ-ENTWURF.md](docs/DATENSCHUTZ-ENTWURF.md) angepasst und **rechtlich freigegeben** (Hosting Sliplane, DNS/Proxy Cloudflare, Logs). *Ohne diesen Schritt nennt die Seite nach der Umstellung den falschen Hosting-Anbieter.*
-- [ ] AVV/DPA-Status mit Sliplane und Cloudflare geklärt
+- [x] **Datenschutzerklärung** auf Sliplane/Cloudflare angepasst (11.12.2026) – rechtliche Prüfung empfohlen; bei aktiviertem Cloudflare-Proxy Cloudflare-Absatz erweitern
+- [x] AVV mit Sliplane akzeptiert · [ ] Cloudflare-DPA prüfen
 - [ ] Pull Request gemergt (`main` enthält Dockerfile)
 - [ ] Screenshot der aktuellen Cloudflare-DNS-Einträge gesichert (Rollback)
 
 ## B. Sliplane
 
-- [ ] Projekt `braeuer-digital`, Service `website`, Repo `BraeuerDigital/001`, Branch `main`, Server L
+- [ ] Projekt `braeuer-digital`, Service `braeuer-digital`, Repo `BraeuerDigital/001`, Branch `main`, Server L
 - [ ] Dockerfile `Dockerfile`, Context `/`, Expose Service HTTP, Port 8080 (ggf. `PORT=8080`)
 - [ ] Health check route `/health`
 - [ ] Auto-Deploy an, keine Volumes, keine Secrets
