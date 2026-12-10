@@ -14,32 +14,46 @@ const ok = (m) => { pass++; console.log(`  OK     ${m}`); };
 const bad = (m) => { fail++; console.log(`  FEHLER ${m}`); };
 const check = (cond, m) => (cond ? ok(m) : bad(m));
 
+// Ohne Animation scrollen (die Seite nutzt scroll-behavior: smooth)
+const scrollThrough = (page) => page.evaluate(async () => {
+  for (let y = 0; y < document.documentElement.scrollHeight; y += 300) {
+    scrollTo({ top: y, behavior: "instant" });
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  scrollTo({ top: 0, behavior: "instant" });
+});
+
 const browser = await chromium.launch();
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   console.log(`== ${vpName} ${viewport.width}×${viewport.height}`);
   const ctx = await browser.newContext({ viewport, reducedMotion: "no-preference" });
   for (const path of PAGES) {
     const page = await ctx.newPage();
+    const is404 = path === "/gibt-es-nicht";
     const problems = [];
-    page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") problems.push(`console.${m.type()}: ${m.text()}`); });
+    page.on("console", (m) => {
+      if (m.type() !== "error" && m.type() !== "warning") return;
+      if (is404 && /status of 404/.test(m.text())) return; // gewollter 404-Status des Dokuments
+      problems.push(`console.${m.type()}: ${m.text()}`);
+    });
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
     page.on("requestfailed", (r) => { if (!r.url().startsWith("mailto:")) problems.push(`requestfailed: ${r.url()}`); });
-    page.on("response", (r) => { if (r.url().startsWith(BASE) && r.status() >= 400 && !r.url().endsWith("/gibt-es-nicht")) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
+    page.on("response", (r) => { if (r.url().startsWith(BASE) && r.status() >= 400 && !r.url().endsWith(path)) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
 
     const res = await page.goto(BASE + path, { waitUntil: "networkidle" });
     const label = `${vpName} ${path}`;
-    check(res.status() === (path === "/gibt-es-nicht" ? 404 : 200), `${label} Status ${res.status()}`);
+    check(res.status() === (is404 ? 404 : 200), `${label} Status ${res.status()}`);
 
-    // durch die Seite scrollen, damit Reveal-Animationen und Lazy-Images laden
-    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } scrollTo(0, 0); });
-    await page.waitForTimeout(1200);
+    await scrollThrough(page);
+    await page.waitForTimeout(1500);
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(overflow <= 0, `${label} kein horizontaler Overflow (${overflow}px)`);
 
     const imgs = await page.evaluate(() => [...document.images].map((i) => ({ src: i.currentSrc, alt: i.getAttribute("alt"), ok: i.complete && i.naturalWidth > 0, w: i.getAttribute("width"), h: i.getAttribute("height") })));
     check(imgs.every((i) => i.alt !== null), `${label} alle Bilder haben alt-Attribut`);
-    check(imgs.every((i) => i.ok), `${label} alle Bilder geladen`);
+    const broken = imgs.filter((i) => !i.ok).map((i) => i.src);
+    check(broken.length === 0, `${label} alle Bilder geladen ${broken.join(", ")}`);
     check(imgs.every((i) => i.w && i.h), `${label} alle Bilder mit width/height (kein Layout-Shift)`);
 
     const h1 = await page.locator("h1").count();
@@ -50,12 +64,21 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 
     check(problems.length === 0, `${label} keine Konsolen-/CSP-/Netzwerkfehler${problems.length ? "\n         " + problems.join("\n         ") : ""}`);
 
-    await page.screenshot({ path: `tests/screenshots/${vpName}${path.replace(/[/.]/g, "_") || "_index"}.png`, fullPage: true });
+    await page.screenshot({ path: `tests/screenshots/${vpName}${path.replace(/[/.]/g, "_").replace(/^_$/, "_index")}.png`, fullPage: true });
     await page.close();
   }
 
-  // Navigation: Hamburger-Menü (mobil/tablet) bzw. sichtbare Navigation (desktop)
   const page = await ctx.newPage();
+
+  // Tastatur: erster Tab-Stopp ist der Skip-Link und wird sichtbar
+  await page.goto(BASE + "/", { waitUntil: "networkidle" });
+  await page.keyboard.press("Tab");
+  const skip = await page.evaluate(() => { const a = document.activeElement; return a?.classList.contains("skip") && a.getBoundingClientRect().left >= 0; });
+  check(skip, `${vpName} Skip-Link per Tab erreichbar und sichtbar`);
+  const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+  check(outline !== "none", `${vpName} sichtbarer Fokusrahmen (${outline})`);
+
+  // Navigation: Hamburger-Menü (mobil/tablet) bzw. sichtbare Navigation (desktop)
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   const btn = page.locator(".menu-btn");
   if (await btn.isVisible()) {
@@ -73,22 +96,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     check(await page.locator("#nav a[href='leistungen.html']").isVisible(), `${vpName} Desktop-Navigation sichtbar`);
   }
 
-  // Tastatur: erster Tab-Stopp ist der Skip-Link und wird sichtbar
-  await page.keyboard.press("Tab");
-  const skip = await page.evaluate(() => { const a = document.activeElement; return a?.classList.contains("skip") && a.getBoundingClientRect().left >= 0; });
-  check(skip, `${vpName} Skip-Link per Tab erreichbar und sichtbar`);
-  const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
-  check(outline !== "none", `${vpName} sichtbarer Fokusrahmen (${outline})`);
-
   // Schnellkontakt-Leiste erscheint nach dem Scrollen
-  await page.evaluate(() => scrollTo(0, 900));
+  await page.evaluate(() => scrollTo({ top: 900, behavior: "instant" }));
   await page.waitForTimeout(800);
   check(await page.locator(".quick.on").count() === 1, `${vpName} Schnellkontakt-Leiste erscheint nach Scrollen`);
   await page.close();
   await ctx.close();
 }
 
-// Kontaktformular: Pflichtfelder, Labels und mailto-Erzeugung
+// Kontaktformular: Pflichtfelder, Labels, Absenden ohne Datenübertragung
 {
   console.log("== Kontaktformular");
   const ctx = await browser.newContext();
