@@ -98,7 +98,9 @@ expect_status 200 / -H 'Host: braeuer.digital'
 expect_status 200 / -H 'Host: braeuer-digital.sliplane.app'
 
 echo "== Interne Links und Assets (aus allen HTML-Dateien)"
-LINKS=$(cd "$ROOT" && grep -hoE '(href|src)="[^"#:]+' ./*.html | sed -E 's/^(href|src)="//' | sed -E 's/\?.*$//' | sort -u)
+# externe Ziele (https:, mailto:, tel:) ausnehmen, Anker und Query entfernen
+LINKS=$(cd "$ROOT" && grep -hoE '(href|src)="[^"]+"' ./*.html | sed -E 's/^(href|src)="//; s/"$//' \
+  | grep -v ':' | sed -E 's/[?#].*$//' | grep -v '^$' | sort -u)
 for l in $LINKS; do
   case "$l" in /*) p="$l" ;; *) p="/$l" ;; esac
   expect_status 200 "$p"
