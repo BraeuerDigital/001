@@ -116,7 +116,25 @@ Screenshots aller Seiten/Viewports und die Lighthouse-HTML-Berichte liegen im CI
 
 ## 8. Lighthouse
 
-LIGHTHOUSE_PLACEHOLDER
+Lighthouse 13.8.0 auf einem GitHub-Actions-Runner gegen den Container (CI-Lauf 48656353331). Performance/Accessibility/Best Practices über `localhost:8080`. SEO separat über den lokal aufgelösten Host `braeuer.digital`, weil alle anderen Hosts absichtlich `noindex` erhalten. Mobil = Lighthouse-Standard (simuliertes Mittelklasse-Smartphone, gedrosseltes Netz). **Laborwerte, keine Felddaten.**
+
+| Seite | Performance | Accessibility | Best Practices | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|
+| Start – mobil | 96 | 100 | 100 | 100 | 2,6 s | 0 | 90 ms |
+| Start – Desktop | 100 | 100 | 100 | 100 | 0,6 s | 0 | 0 ms |
+| Leistungen – mobil | 100 | 100 | 100 | 100 | 1,7 s | 0 | 0 ms |
+| Leistungen – Desktop | 100 | 100 | 100 | 100 | 0,4 s | 0 | 0 ms |
+| Über mich – mobil | 96 | 100 | 100 | 100 | 2,7 s | 0 | 0 ms |
+| Über mich – Desktop | 100 | 100 | 100 | 100 | 0,6 s | 0 | 0 ms |
+| Kontakt – mobil | 99 | 100 | 100 | 100 | 2,0 s | 0 | 0 ms |
+| Kontakt – Desktop | 100 | 100 | 100 | 100 | 0,4 s | 0 | 0 ms |
+| Impressum – mobil / Desktop | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 | 0,8 / 0,2 s | 0 | 0 ms |
+| Datenschutz – mobil / Desktop | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 | 0,8 / 0,3 s | 0 | 0 ms |
+
+**Verlauf:** Im ersten Messlauf lag die Startseite mobil bei **85** (TBT 460 ms). Ursache laut Lighthouse: Beim Laden erzwang `main.js` einen Reflow von 137 ms (Parallax-Berechnung per `getBoundingClientRect`). Die Berechnung läuft jetzt erst beim ersten Scrollen, das Ergebnis ist **96** (TBT 90 ms).
+
+**Verbleibende Hinweise von Lighthouse:** Das Slogan-Bild (`slogan.webp`, 1400 × 168 px, 90 KB) wird mobil nur ca. 577 px breit angezeigt. Eine kleinere Variante würde ca. 75 KB sparen. Die Hero-Bilder sind das LCP-Element. Eine `srcset`-Variante für Smartphones könnte das mobile LCP (2,6–2,7 s) weiter senken.
+
 
 ## 9. Offene Punkte
 
@@ -134,7 +152,7 @@ LIGHTHOUSE_PLACEHOLDER
 
 **Empfehlungen, bewusst nicht umgesetzt:**
 - **Schriften als WOFF2** statt WOFF (ca. 25–30 % kleiner). Nicht umgesetzt, weil lokal keine Konvertierungswerkzeuge verfügbar waren und ein Austausch gegen andere Inter-Versionen die Typografie minimal verändern könnte.
-- **AVIF/responsive `srcset`** für Hero-Bilder: Die Bilder sind bereits WebP und klein (max. 133 KB). Nur sinnvoll, falls Lighthouse mobil beim LCP Bedarf zeigt.
+- **Kleinere Bildvarianten** (`srcset`, ggf. AVIF) für Hero- und Slogan-Bild – siehe Lighthouse-Hinweise in Abschnitt 8. Nicht umgesetzt, weil lokal kein WebP-Encoder verfügbar war und Bildqualität nur mit visueller Kontrolle verändert werden sollte. Die Ziele (Performance ≥ 90) sind auch ohne erreicht.
 - Das Briefing nennt eine Serifenschrift für Überschriften. Die aktuelle Website nutzt durchgehend Inter Display. Gemäß „Design bewahren“ unverändert gelassen.
 - Header/Footer sind in jeder HTML-Datei dupliziert. Ein Template-System würde einen Build-Schritt einführen. Bei 7 Seiten bewusst vermieden (kein Overengineering).
 - Solange GitHub Pages aus `main` veröffentlicht, sind dort auch `README.md`, `Dockerfile`, `nginx/…` unter braeuer.digital abrufbar (öffentliches Repo, keine Geheimnisse). Erledigt sich mit dem DNS-Umzug bzw. der Pages-Abschaltung.
