@@ -82,12 +82,13 @@ jobs:
       - name: Lighthouse (mobil + Desktop)
         run: |
           mkdir -p lighthouse
+          npm install -g --no-audit --no-fund lighthouse@13.8.0 >/dev/null
+          # Lighthouse bricht in CI gelegentlich mit NO_NAVSTART ab → bis zu 3 Versuche
+          lh() { for t in 1 2 3; do lighthouse "$@" --quiet --chrome-flags="--headless=new --no-sandbox --disable-gpu" && return 0; echo "Versuch $t fehlgeschlagen, wiederhole"; sleep 3; done; return 1; }
           for p in / /leistungen.html /ueber-mich.html /kontakt.html /impressum.html /datenschutz.html; do
             n=$(echo "$p" | tr '/.' '__'); [ "$n" = "_" ] && n=_index
-            npx --yes lighthouse@13.8.0 "http://localhost:8080$p" --quiet --chrome-flags="--headless=new --no-sandbox" \
-              --output=json --output=html --output-path="lighthouse/mobil$n" >/dev/null
-            npx --yes lighthouse@13.8.0 "http://localhost:8080$p" --quiet --preset=desktop --chrome-flags="--headless=new --no-sandbox" \
-              --output=json --output-path="lighthouse/desktop$n.report.json" >/dev/null
+            lh "http://localhost:8080$p" --output=json --output=html --output-path="lighthouse/mobil$n"
+            lh "http://localhost:8080$p" --preset=desktop --output=json --output-path="lighthouse/desktop$n.report.json"
           done
           node -e '
             const fs=require("fs"); const rows=[];
