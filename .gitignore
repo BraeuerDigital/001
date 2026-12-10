@@ -1,4 +1,22 @@
+# System / Editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Abhängigkeiten und Testartefakte (werden in CI frisch erzeugt)
 node_modules/
+tests/node_modules/
+tests/package.json
+tests/package-lock.json
+tests/screenshots/
+lighthouse/
+
+# Geheimnisse niemals einchecken
 .env
+.env.*
+*.pem
+*.key
+
+# Logs
 *.log

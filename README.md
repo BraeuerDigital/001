@@ -1,35 +1,94 @@
 # bräuer.digital
 
-Statische Website in reinem HTML, CSS und JavaScript – ohne Build-Schritt, ohne Abhängigkeiten, ohne Cookies.
+Website von **bräuer.digital** – Webdesign & digitale Lösungen. *Dein Auftritt. Deine Wirkung.*
 
-## Starten
-```bash
-git clone <dein-repo> && cd <dein-repo>
-npm start        # oder: python3 -m http.server 8000
-```
+Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine Laufzeit-Abhängigkeiten, keine Cookies, keine Drittanbieter-Requests. Produktiv ausgeliefert von einem schlanken nginx-Container auf **Sliplane**, davor optional **Cloudflare**.
+
+| Dokument | Inhalt |
+|---|---|
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Schritt-für-Schritt: Sliplane, Domain, Cloudflare, Rollback |
+| [PRODUCTION-CHECKLIST.md](PRODUCTION-CHECKLIST.md) | Go-Live-Checkliste zum Abhaken |
+| [MIGRATION-REPORT.md](MIGRATION-REPORT.md) | Was geändert wurde, Testergebnisse, offene Punkte |
+| [docs/DATENSCHUTZ-ENTWURF.md](docs/DATENSCHUTZ-ENTWURF.md) | Entwurf der Hosting-Abschnitte für die Datenschutzerklärung (rechtlich zu prüfen) |
 
 ## Struktur
-- `index.html`, `leistungen.html`, `ueber-mich.html`, `kontakt.html`, `impressum.html`, `datenschutz.html`
-- `assets/css/style.css` – Designsystem (Farben als CSS-Variablen)
-- `assets/js/main.js` – Menü, Header, Reveal, Kontaktformular
-- `assets/img/` – optimierte Bilder (WebP)
-- `assets/fonts/` – Schrift Inter / Inter Display (SIL Open Font License, Lizenztext liegt bei), lokal eingebunden, keine externen Schriftserver
 
-## Anpassen
-- **Schnellkontakt-Leiste** (Anrufen / WhatsApp): Nummern stehen oben in `assets/js/main.js` unter `CONFIG`. Leer lassen = Leiste bleibt aus.
-- **Platzhalter** sind gelb-kupfer markiert (`.ph`): Telefon, USt-IdNr., Datenschutztext, persönlicher Text.
-- **Domain**: `https://braeuer.digital` ist in Canonical-Links, Open Graph, `sitemap.xml` und `robots.txt` eingetragen. Bei einer anderen Domain dort und in der Datei `CNAME` anpassen.
+```
+├── index.html, leistungen.html, ueber-mich.html, kontakt.html,
+│   impressum.html, datenschutz.html, 404.html     Seiten
+├── robots.txt, sitemap.xml, favicon.png, apple-touch-icon.png
+├── assets/
+│   ├── css/style.css      Designsystem (Farben als CSS-Variablen)
+│   ├── js/main.js         Menü, Header, Reveal, Schnellkontakt, Kontaktformular
+│   ├── img/               Bilder (WebP, OG-Bild als JPG)
+│   └── fonts/             Inter / Inter Display, lokal (SIL OFL, Lizenz liegt bei)
+├── Dockerfile             nginx-unprivileged (Non-Root, Port 8080)
+├── .dockerignore          Allowlist: nur öffentliche Dateien kommen ins Image
+├── nginx/
+│   ├── default.conf       Server: Caching, 404, Redirects, Health-Check, Logs
+│   └── security-headers.conf  CSP und weitere Sicherheits-Header
+├── scripts/smoke-test.sh  HTTP-Tests gegen den laufenden Container
+├── tests/browser.mjs      Playwright-Browser-Tests (3 Viewports)
+├── .github/workflows/ci.yml  CI: Build + alle Tests bei jedem Push (kein Deployment)
+├── CNAME, .nojekyll       nur für GitHub Pages (Rückfalloption, siehe DEPLOYMENT.md)
+└── package.json           nur lokale Vorschau ohne Docker
+```
 
-## Deployment (GitHub Pages mit eigener Domain)
-1. Repository auf GitHub anlegen und den Inhalt dieses Ordners in den Branch `main` pushen (die Dateien liegen direkt im Repository-Root).
-2. Settings → Pages → Source: *Deploy from a branch*, Branch `main`, Ordner `/ (root)`.
-3. Unter *Custom domain* `braeuer.digital` eintragen (die Datei `CNAME` ist bereits vorhanden). Danach *Enforce HTTPS* aktivieren, sobald es verfügbar ist.
-4. Bei Namecheap unter *Advanced DNS* diese Einträge setzen und alte Shopify-Einträge entfernen:
-   - 4× `A Record`, Host `@`: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
-   - `CNAME Record`, Host `www`: `<dein-github-benutzername>.github.io`
-5. Nach der DNS-Umstellung (kann einige Stunden dauern) `sitemap.xml` in der Google Search Console einreichen.
+Ins Docker-Image gelangen ausschließlich die Seiten, `robots.txt`, `sitemap.xml`, die Icons und `assets/`. Dokumentation, Konfiguration, Tests und `.git` sind nie öffentlich über den Container erreichbar.
 
-`.nojekyll` verhindert Jekyll-Fehler, `404.html` ist die Fehlerseite.
+## Lokal entwickeln
 
-## Hinweis
-Impressum und Datenschutz sind Entwürfe und vor Veröffentlichung rechtlich zu prüfen.
+**Mit Docker (entspricht exakt Produktion):**
+
+```bash
+docker build -t braeuer-digital .
+docker run --rm -p 8080:8080 braeuer-digital
+# → http://localhost:8080   Health-Check: http://localhost:8080/health
+bash scripts/smoke-test.sh            # HTTP-Tests gegen den laufenden Container
+```
+
+**Browser-Tests (optional, braucht Node.js):**
+
+```bash
+npm install --prefix tests --no-save playwright && (cd tests && npx playwright install chromium)
+BASE=http://localhost:8080 node tests/browser.mjs   # Screenshots in tests/screenshots/
+```
+
+**Ohne Docker (schnelle Vorschau, ohne Produktions-Header):** `npm start` oder `python3 -m http.server 8000`.
+
+Jeder Push auf `main` oder `sliplane` sowie jeder Pull Request startet automatisch die CI (Reiter *Actions* auf GitHub): Docker-Build, HTTP-Tests, Browser-Tests, Lighthouse. Screenshots und Lighthouse-Berichte liegen dort als Artefakt.
+
+## Inhalte ändern
+
+- **Texte:** direkt in der jeweiligen `.html`-Datei. Header und Footer sind in jeder Seite enthalten; bei Änderungen an Navigation/Footer alle Seiten anpassen.
+- **CSS oder JS geändert?** In **allen** HTML-Dateien die Versionsnummer `?v=20261210` auf das aktuelle Datum setzen (Suchen & Ersetzen). Sonst sehen Besucher bis zu einen Tag lang die alte Datei aus dem Cache.
+- **Schnellkontakt-Leiste** (Anrufen / WhatsApp): Nummern oben in `assets/js/main.js` unter `CONFIG`. Leer lassen = Leiste bleibt aus.
+- **Neue Seite:** HTML-Datei anlegen (bestehende Seite als Vorlage), in `sitemap.xml` eintragen, Canonical/OG-URL anpassen, BreadcrumbList im JSON-LD ergänzen.
+- **Keine Inline-Skripte oder `style="…"`-Attribute** verwenden – die Content-Security-Policy blockiert sie. Styles gehören in `style.css`, Skripte in `main.js`. Die CI prüft das.
+- **Rechtstexte** (Impressum, Datenschutz) nur nach rechtlicher Prüfung ändern.
+
+## Sicherheit und Datenschutz (Kurzfassung)
+
+- Container läuft ohne Root-Rechte, nur lesend, ohne Volumes, ohne Secrets.
+- Strikte Content-Security-Policy (`'self'`), `nosniff`, `X-Frame-Options: DENY`, Referrer-/Permissions-Policy.
+- Access-Logs enthalten nur gekürzte IP-Adressen und keine Query-Strings.
+- HSTS ist vorbereitet, aber bewusst noch **aus** – Aktivierung siehe PRODUCTION-CHECKLIST.md.
+- Keine Zugangsdaten im Repository. Niemals `.env`-Dateien, Tokens oder Passwörter committen.
+
+## Spätere Erweiterungen
+
+### Umami Analytics (noch nicht aktiv)
+
+Umami wird später als eigener Sliplane-Service mit PostgreSQL betrieben. Erst wenn dieser läuft, die Website-ID in Umami angelegt **und die Datenschutzerklärung angepasst** ist:
+
+1. In jede HTML-Datei vor `</head>` einfügen (Werte aus Umami übernehmen):
+   ```html
+   <script defer src="https://<UMAMI-DOMAIN>/script.js" data-website-id="<WEBSITE-ID-AUS-UMAMI>"></script>
+   ```
+   Die Website-ID ist öffentlich und kein Geheimnis. API-Tokens oder Passwörter gehören **nie** ins Frontend, sondern nur in serverseitige Anwendungen (z. B. das Kundenportal) als Sliplane-Secret.
+2. In `nginx/security-headers.conf` die Umami-Origin ergänzen: `script-src 'self' https://<UMAMI-DOMAIN>` und `connect-src 'self' https://<UMAMI-DOMAIN>`.
+3. Pushen, CI abwarten, auf der Live-Seite in den Browser-Entwicklertools prüfen, dass keine CSP-Fehler auftreten.
+
+### Kundenportal (dashboard.braeuer.digital)
+
+Wird eine **eigenständige Anwendung** als eigener Sliplane-Service mit eigener Subdomain, eigener Authentifizierung und eigener Datenbank. Diese Website bleibt davon technisch getrennt (keine gemeinsamen Cookies, kein Login hier). Ein Link „Kundenlogin“ wird erst gesetzt, wenn das Portal produktiv ist. HSTS auf dieser Website wird bewusst ohne `includeSubDomains` gesetzt, damit neue Subdomains unabhängig eingerichtet werden können.
