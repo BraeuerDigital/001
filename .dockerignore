@@ -1,0 +1,11 @@
+# Allowlist: alles ausschließen, nur das freigeben, was der Build braucht.
+*
+!Dockerfile
+!nginx/
+!*.html
+!robots.txt
+!sitemap.xml
+!favicon.png
+!apple-touch-icon.png
+!assets/
+assets/**/.DS_Store
