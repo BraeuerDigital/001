@@ -23,7 +23,8 @@ const scrollThrough = (page) => page.evaluate(async () => {
   scrollTo({ top: 0, behavior: "instant" });
 });
 
-const browser = await chromium.launch();
+// Lokal ohne Playwright-Browser-Download: CHROME_PATH=/pfad/zu/chrome node tests/browser.mjs
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   console.log(`== ${vpName} ${viewport.width}×${viewport.height}`);
   const ctx = await browser.newContext({ viewport, reducedMotion: "no-preference" });
@@ -140,6 +141,79 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   const anim = await page.evaluate(() => getComputedStyle(document.querySelector(".hero-img img")).animationName);
   check(anim === "none", `Hero-Animation deaktiviert (${anim})`);
   await ctx.close();
+}
+
+// Leistungsseite: Schichten-Layout, aufklappbare Details, Sprungziele, Vergleichstabelle
+{
+  console.log("== Leistungsseite");
+  const box = (page, sel) => page.locator(sel).first().boundingBox();
+
+  const desk = await browser.newContext({ viewport: VIEWPORTS.desktop });
+  let page = await desk.newPage();
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  check(await page.locator(".pk").count() === 3, "drei Monatspakete vorhanden");
+  const prices = await page.locator(".pk .amt").allTextContents();
+  check(prices.join("/") === "27/73/137", `Preise in der Reihenfolge Fundament/Auftritt/Wirkung (${prices.join("/")})`);
+  const [fb, ab, wb, am, wm] = await Promise.all(["#fundament .ly.base", "#auftritt .ly.base", "#wirkung .ly.base", "#auftritt .ly.mid", "#wirkung .ly.mid"].map((s) => box(page, s)));
+  check(Math.abs(fb.y - wb.y) < 1 && Math.abs(fb.y - ab.y) < 1 && Math.abs(am.y - wm.y) < 1, "Desktop: Schichten liegen spaltenübergreifend auf einer Linie (Subgrid)");
+  check(Math.abs(fb.x + fb.width - ab.x) < 1.5, "Desktop: Fundament-Schicht läuft durchgehend unter allen Paketen");
+  const pb = await Promise.all(["#fundament .pk-price", "#auftritt .pk-price", "#wirkung .pk-price"].map((s) => box(page, s)));
+  check(Math.abs(pb[0].y - pb[2].y) < 1, "Desktop: Preise stehen auf gleicher Höhe");
+  check(await page.locator(".slot").first().isVisible(), "Desktop: Platzhalter-Schichten sichtbar");
+
+  // Tastatur: Details mit Enter öffnen und schließen
+  const sum = page.locator("#umfang-auftritt > summary");
+  await sum.focus();
+  await page.keyboard.press("Enter");
+  check(await page.locator("#umfang-auftritt").evaluate((d) => d.open), "Leistungsumfang per Tastatur (Enter) aufklappbar");
+  await page.keyboard.press("Enter");
+  check(!(await page.locator("#umfang-auftritt").evaluate((d) => d.open)), "Leistungsumfang per Tastatur wieder zuklappbar");
+
+  // Link „Vollständiger Leistungsumfang“ öffnet das passende Detail
+  await page.click("#wirkung .pk-more");
+  await page.waitForTimeout(400);
+  check(await page.locator("#umfang-wirkung").evaluate((d) => d.open), "Link „Vollständiger Leistungsumfang“ öffnet die Details von Wirkung");
+  await page.close();
+
+  // Direkter Aufruf mit Sprungziel öffnet den Vergleich
+  page = await desk.newPage();
+  await page.goto(BASE + "/leistungen.html#vergleich", { waitUntil: "networkidle" });
+  check(await page.locator("#vergleich").evaluate((d) => d.open), "Aufruf mit #vergleich öffnet die Vergleichstabelle");
+  check(await page.locator("#vergleich table th[scope=col]").count() === 3, "Vergleichstabelle mit drei Spaltenköpfen");
+  await page.close();
+  await desk.close();
+
+  // Mobil: Karten untereinander, Platzhalter ausgeblendet, alles aufgeklappt ohne Overflow
+  const mob = await browser.newContext({ viewport: VIEWPORTS.mobil });
+  page = await mob.newPage();
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  const [f, a] = await Promise.all([box(page, "#fundament"), box(page, "#auftritt")]);
+  check(f.y + f.height <= a.y, "Mobil: Pakete stehen untereinander");
+  check(!(await page.locator(".slot").first().isVisible()), "Mobil: Platzhalter-Schichten ausgeblendet");
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await page.waitForTimeout(900);
+  const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(ov <= 0, `Mobil: alle Details offen ohne horizontalen Overflow (${ov}px)`);
+  await page.screenshot({ path: "tests/screenshots/mobil_leistungen_alles_offen.png", fullPage: true });
+  await page.close();
+  await mob.close();
+
+  // Kontaktformular: Paket aus der Leistungsseite wird vorbelegt, unbekannte Werte nicht
+  const ctx = await browser.newContext();
+  page = await ctx.newPage();
+  await page.goto(BASE + "/kontakt.html?paket=wirkung#contact-form", { waitUntil: "networkidle" });
+  check((await page.inputValue("#message")).startsWith("Ich interessiere mich für das Paket Wirkung."), "Kontakt: Paket Wirkung vorbelegt");
+  await page.goto(BASE + "/kontakt.html?paket=%3Cscript%3Ealert(1)%3C%2Fscript%3E", { waitUntil: "networkidle" });
+  check((await page.inputValue("#message")) === "", "Kontakt: unbekannter Paketwert wird ignoriert");
+  await ctx.close();
+
+  // Reduzierte Bewegung: Schichten sofort sichtbar
+  const rm = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "reduce" });
+  page = await rm.newPage();
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  const clip = await page.locator("#fundament .ly.base").evaluate((e) => getComputedStyle(e).clipPath);
+  check(clip === "none", `reduzierte Bewegung: Schichten ohne Aufbau-Animation (${clip})`);
+  await rm.close();
 }
 
 await browser.close();

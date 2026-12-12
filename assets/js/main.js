@@ -61,6 +61,22 @@ const io = new IntersectionObserver((entries) => entries.forEach((e) => {
 }), { threshold: 0.15 });
 $$(".rv").forEach((el) => io.observe(el));
 
+/* Aufklappbare Inhalte (<details>): Sprungziel wie #umfang-auftritt automatisch öffnen */
+const openTarget = () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id && document.getElementById(id);
+  if (target instanceof HTMLDetailsElement) target.open = true;
+};
+addEventListener("hashchange", openTarget);
+openTarget();
+
+/* Kontaktformular: Anfrage aus der Leistungsseite vorbelegen (kontakt.html?paket=auftritt).
+   Nur feste Werte, der Parameter selbst wird nie in die Seite geschrieben. */
+const PAKETE = { fundament: "das Paket Fundament", auftritt: "das Paket Auftritt", wirkung: "das Paket Wirkung", website: "eine neue Website" };
+const message = $("#message");
+const paket = PAKETE[new URLSearchParams(location.search).get("paket")];
+if (message && paket && !message.value) message.value = `Ich interessiere mich für ${paket}.\n\n`;
+
 /* Kontaktformular: bereitet nur eine E-Mail im eigenen Mailprogramm vor, es werden keine Daten übertragen */
 const form = $("#contact-form");
 if (form) form.addEventListener("submit", (e) => {

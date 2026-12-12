@@ -37,6 +37,7 @@ jobs:
               if (/<script>(?!\s*$)/.test(h)) throw new Error(f+": Inline-Script (CSP)");
             }
             console.log("JSON-LD gültig, keine Inline-Styles/-Skripte");'
+          node tests/content-check.mjs
 
       - name: Docker-Image bauen
         run: |

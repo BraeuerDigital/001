@@ -10,6 +10,7 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 | [PRODUCTION-CHECKLIST.md](PRODUCTION-CHECKLIST.md) | Go-Live-Checkliste zum Abhaken |
 | [MIGRATION-REPORT.md](MIGRATION-REPORT.md) | Was geändert wurde, Testergebnisse, offene Punkte |
 | [docs/DATENSCHUTZ-ENTWURF.md](docs/DATENSCHUTZ-ENTWURF.md) | Entwurf der Hosting-Abschnitte für die Datenschutzerklärung (rechtlich zu prüfen) |
+| [docs/LEISTUNGEN-2026-12.md](docs/LEISTUNGEN-2026-12.md) | Neue Leistungsstruktur (Fundament, Auftritt, Wirkung): Änderungen, Tests, offene Punkte |
 
 ## Struktur
 
@@ -28,6 +29,7 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 │   ├── default.conf       Server: Caching, 404, Redirects, Health-Check, Logs
 │   └── security-headers.conf  CSP und weitere Sicherheits-Header
 ├── scripts/smoke-test.sh  HTTP-Tests gegen den laufenden Container
+├── tests/content-check.mjs Inhaltsprüfung: Preise, JSON-LD, FAQ, keine Altangebote (ohne Abhängigkeiten)
 ├── tests/browser.mjs      Playwright-Browser-Tests (3 Viewports)
 ├── .github/workflows/ci.yml  CI: Build + alle Tests bei jedem Push (kein Deployment)
 ├── CNAME, .nojekyll       nur für GitHub Pages (Rückfalloption, siehe DEPLOYMENT.md)
@@ -47,11 +49,14 @@ docker run --rm -p 8080:8080 braeuer-digital
 bash scripts/smoke-test.sh            # HTTP-Tests gegen den laufenden Container
 ```
 
+**Inhaltsprüfung (nur Node.js, ohne Installation):** `node tests/content-check.mjs`
+
 **Browser-Tests (optional, braucht Node.js):**
 
 ```bash
 npm install --prefix tests --no-save playwright && (cd tests && npx playwright install chromium)
 BASE=http://localhost:8080 node tests/browser.mjs   # Screenshots in tests/screenshots/
+# Mit vorhandenem Chrome statt Playwright-Download: CHROME_PATH=/pfad/zu/chrome BASE=… node tests/browser.mjs
 ```
 
 **Ohne Docker (schnelle Vorschau, ohne Produktions-Header):** `npm start` oder `python3 -m http.server 8000`.
@@ -61,7 +66,11 @@ Jeder Push auf `main` oder `sliplane` sowie jeder Pull Request startet automatis
 ## Inhalte ändern
 
 - **Texte:** direkt in der jeweiligen `.html`-Datei. Header und Footer sind in jeder Seite enthalten; bei Änderungen an Navigation/Footer alle Seiten anpassen.
-- **CSS oder JS geändert?** In **allen** HTML-Dateien die Versionsnummer `?v=20261210` auf das aktuelle Datum setzen (Suchen & Ersetzen). Sonst sehen Besucher bis zu einen Tag lang die alte Datei aus dem Cache.
+- **CSS oder JS geändert?** In **allen** HTML-Dateien die Versionsnummer `?v=…` (aktuell `?v=20261212`) auf das aktuelle Datum setzen (Suchen & Ersetzen). Sonst sehen Besucher bis zu einen Tag lang die alte Datei aus dem Cache.
+- **Monatspreise ändern** (Fundament, Auftritt, Wirkung): in `leistungen.html` an allen Stellen anpassen – Paketkarte (`.amt`), Leistungsumfang (Zeile unter dem Paketnamen), Vergleichstabelle (`data-paket`), FAQ „Ist das Hosting im Preis enthalten?“, Meta-/OG-Beschreibung, JSON-LD (`offers.price`) – außerdem `PRICES` in `tests/content-check.mjs` und „ab 27 €“ im Abschnitt „Leistungsbereiche“. `node tests/content-check.mjs` meldet jede vergessene Stelle.
+- **FAQ ändern:** Frage/Antwort im HTML **und** wortgleich im JSON-LD (`FAQPage`) anpassen. Die Inhaltsprüfung vergleicht beides.
+- **Kundenportal geht live:** die Kennzeichnungen `<span class="tag">in Entwicklung</span>` / „In Entwicklung“ in `leistungen.html` entfernen, Texte „Sobald es verfügbar ist …“ und die FAQ „Ab wann gibt es das Kundenportal?“ anpassen, den Hinweis im Abschnitt „Analytics & Performance“ entfernen, erst dann einen Login-Link setzen (die Inhaltsprüfung verbietet ihn bis dahin – Regel in `tests/content-check.mjs` mit anpassen).
+- **Website-Pakete (einmalig) freigegeben:** im Abschnitt `#websites` ergänzen; Namen, Preise und Umfänge sind bisher bewusst nicht genannt.
 - **Schnellkontakt-Leiste** (Anrufen / WhatsApp): Nummern oben in `assets/js/main.js` unter `CONFIG`. Leer lassen = Leiste bleibt aus.
 - **Neue Seite:** HTML-Datei anlegen (bestehende Seite als Vorlage), in `sitemap.xml` eintragen, Canonical/OG-URL anpassen, BreadcrumbList im JSON-LD ergänzen.
 - **Keine Inline-Skripte oder `style="…"`-Attribute** verwenden – die Content-Security-Policy blockiert sie. Styles gehören in `style.css`, Skripte in `main.js`. Die CI prüft das.
