@@ -216,6 +216,28 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await rm.close();
 }
 
+// Ohne JavaScript: alle Inhalte sichtbar; Schriften werden als WOFF2 geladen
+{
+  console.log("== Ohne JavaScript / Schriften");
+  const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, javaScriptEnabled: false });
+  for (const path of ["/", "/leistungen.html", "/kontakt.html"]) {
+    const page = await ctx.newPage();
+    await page.goto(BASE + path, { waitUntil: "networkidle" });
+    await page.waitForTimeout(1500);
+    const hidden = await page.evaluate(() => [...document.querySelectorAll(".rv, .pk-grid .ly")].filter((e) => getComputedStyle(e).opacity !== "1" || getComputedStyle(e).clipPath !== "none").length);
+    check(hidden === 0, `ohne JavaScript ${path}: alle Inhalte sichtbar (${hidden} verborgen)`);
+    await page.close();
+  }
+  await ctx.close();
+  const ctx2 = await browser.newContext({ viewport: VIEWPORTS.desktop });
+  const page = await ctx2.newPage();
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  await page.evaluate(() => document.fonts.ready);
+  const fonts = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name).filter((n) => /\/fonts\//.test(n)));
+  check(fonts.length > 0 && fonts.every((n) => n.endsWith(".woff2")), `Schriften als WOFF2 geladen (${fonts.map((n) => n.split("/").pop()).join(", ")})`);
+  await ctx2.close();
+}
+
 await browser.close();
 console.log(`\nErgebnis: ${pass} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

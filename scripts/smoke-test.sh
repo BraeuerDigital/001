@@ -44,6 +44,7 @@ check_type /assets/js/main.js '(application|text)/javascript'
 check_type /assets/img/hero.webp 'image/webp'
 check_type /assets/img/og-image.jpg 'image/jpeg'
 check_type /assets/fonts/Inter-Regular.woff 'font/woff'
+check_type /assets/fonts/Inter-Regular.woff2 'font/woff2'
 check_type /favicon.png 'image/png'
 check_type /apple-touch-icon.png 'image/png'
 check_type /robots.txt 'text/plain'
@@ -52,6 +53,7 @@ expect_header /assets/css/style.css '^cache-control: public, max-age=86400'
 expect_header /assets/js/main.js '^cache-control: public, max-age=86400'
 expect_header /assets/img/hero.webp '^cache-control: public, max-age=2592000'
 expect_header /assets/fonts/Inter-Regular.woff '^cache-control: public, max-age=31536000, immutable'
+expect_header /assets/fonts/Inter-Regular.woff2 '^cache-control: public, max-age=31536000, immutable'
 expect_header /robots.txt '^cache-control: public, max-age=3600'
 expect_header /assets/css/style.css "^content-security-policy: "
 expect_header /health '^cache-control: no-store'
@@ -102,6 +104,13 @@ echo "== Interne Links und Assets (aus allen HTML-Dateien)"
 LINKS=$(cd "$ROOT" && grep -hoE '(href|src)="[^"]+"' ./*.html | sed -E 's/^(href|src)="//; s/"$//' \
   | grep -v ':' | sed -E 's/[?#].*$//' | grep -v '^$' | sort -u)
 for l in $LINKS; do
+  case "$l" in /*) p="$l" ;; *) p="/$l" ;; esac
+  expect_status 200 "$p"
+done
+# Bildvarianten aus srcset-Attributen
+SRCSET=$(cd "$ROOT" && grep -hoE 'srcset="[^"]+"' ./*.html | sed -E 's/^srcset="//; s/"$//' | tr ',' '\n' \
+  | awk '{print $1}' | grep -v '^$' | sort -u)
+for l in $SRCSET; do
   case "$l" in /*) p="$l" ;; *) p="/$l" ;; esac
   expect_status 200 "$p"
 done

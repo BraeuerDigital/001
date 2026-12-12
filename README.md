@@ -22,7 +22,7 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 │   ├── css/style.css      Designsystem (Farben als CSS-Variablen)
 │   ├── js/main.js         Menü, Header, Reveal, Schnellkontakt, Kontaktformular
 │   ├── img/               Bilder (WebP, OG-Bild als JPG)
-│   └── fonts/             Inter / Inter Display, lokal (SIL OFL, Lizenz liegt bei)
+│   └── fonts/             Inter / Inter Display, lokal als WOFF2 (+ WOFF als Rückfall; SIL OFL, Lizenz liegt bei)
 ├── Dockerfile             nginx-unprivileged (Non-Root, Port 8080)
 ├── .dockerignore          Allowlist: nur öffentliche Dateien kommen ins Image
 ├── nginx/
@@ -71,6 +71,7 @@ Jeder Push auf `main` oder `sliplane` sowie jeder Pull Request startet automatis
 - **FAQ ändern:** Frage/Antwort im HTML **und** wortgleich im JSON-LD (`FAQPage`) anpassen. Die Inhaltsprüfung vergleicht beides.
 - **Kundenportal geht live:** die Kennzeichnungen `<span class="tag">in Entwicklung</span>` / „In Entwicklung“ in `leistungen.html` entfernen, Texte „Sobald es verfügbar ist …“ und die FAQ „Ab wann gibt es das Kundenportal?“ anpassen, den Hinweis im Abschnitt „Analytics & Performance“ entfernen, erst dann einen Login-Link setzen (die Inhaltsprüfung verbietet ihn bis dahin – Regel in `tests/content-check.mjs` mit anpassen).
 - **Website-Pakete (einmalig) freigegeben:** im Abschnitt `#websites` ergänzen; Namen, Preise und Umfänge sind bisher bewusst nicht genannt.
+- **Bilder austauschen:** Für Header-Logo, Footer-Logo, Slogan und Wasserzeichen gibt es verkleinerte Varianten (`-380`, `-500`, `-700`, `-1120` im Dateinamen), die per `srcset` ausgeliefert werden. Wird eines dieser Bilder ersetzt, die Varianten neu erzeugen oder das `srcset`-Attribut entfernen – sonst zeigen manche Geräte noch das alte Bild. Die Hero-Bilder haben bewusst keine Varianten: Durch `object-fit: cover` werden sie auch auf Smartphones breiter als der Bildschirm dargestellt, kleinere Dateien wären dort unscharf.
 - **Schnellkontakt-Leiste** (Anrufen / WhatsApp): Nummern oben in `assets/js/main.js` unter `CONFIG`. Leer lassen = Leiste bleibt aus.
 - **Neue Seite:** HTML-Datei anlegen (bestehende Seite als Vorlage), in `sitemap.xml` eintragen, Canonical/OG-URL anpassen, BreadcrumbList im JSON-LD ergänzen.
 - **Keine Inline-Skripte oder `style="…"`-Attribute** verwenden – die Content-Security-Policy blockiert sie. Styles gehören in `style.css`, Skripte in `main.js`. Die CI prüft das.

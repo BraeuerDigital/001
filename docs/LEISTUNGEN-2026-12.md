@@ -94,3 +94,20 @@ Nicht getestet: echte Geräte (iOS Safari, Android), Firefox und Safari, Docker-
 5. **Schrift:** Der Masterprompt nennt Serifenschriften für Überschriften; die Website nutzt durchgehend Inter Display. Gemäß bestehender Gestaltung unverändert – bei Wunsch nach einer Serifenschrift bitte Schrift (lokal einbindbar, Lizenz) festlegen.
 6. **Schreibweisen:** Website schreibt „bräuer.digital“ (Masterprompt: „Bräuer.Digital“); Paketlisten nutzen laut Masterprompt „Persönlicher Ansprechpartner“, die Startseite „feste Ansprechpartnerin“. Bitte entscheiden, ob das vereinheitlicht werden soll.
 7. **Veröffentlichung:** Der Merge nach `main` veröffentlicht sofort – über Sliplane (Auto-Deploy) und, solange aktiv, über GitHub Pages.
+
+## 9. Nachtrag: Performance-Runde (12.12.2026)
+
+Umgesetzt sind die im Migrationsbericht offenen Empfehlungen, soweit sie das Aussehen nicht verändern.
+
+| Maßnahme | Wirkung |
+|---|---|
+| Schriften verlustfrei von WOFF nach WOFF2 umgepackt (Glyphen und Tabellen geprüft identisch), WOFF bleibt als Rückfall | je Schrift 16–17 % kleiner |
+| Verkleinerte Varianten per `srcset`: Header-Logo (380 px), Footer-Logo (380 px), Slogan (700 / 1120 px), Wasserzeichen (500 px) – Originale bleiben für hochauflösende Bildschirme | Browser lädt nur die passende Größe |
+| Hero-Bilder bewusst **ohne** Varianten | Durch `object-fit: cover` werden sie auch mobil 1.400–1.900 Bildpunkte breit dargestellt; kleinere Dateien wären unscharf |
+| Einblend-Elemente bei deaktiviertem JavaScript sofort sichtbar (`@media (scripting: none)`) | vorher blieben diese Inhalte ohne JavaScript unsichtbar |
+
+**Gemessen** (Bilder + Schriften pro Seitenaufruf, frischer Browser, alt gegen neu): Startseite mobil 576 → 426 KB (−26 %), Leistungen 386 → 229 KB (−41 %), Über mich 587 → 437 KB (−26 %), Kontakt 403 → 253 KB (−37 %), Impressum 320 → 174 KB (−46 %); Startseite Desktop 576 → 354 KB (−39 %).
+
+**Gleiches Aussehen geprüft:** Alle 6 Seiten in 3 Viewports vorher/nachher gerendert und pixelweise verglichen – höchstens 0,23 % der Bildpunkte weichen sichtbar ab, ausschließlich an Logo- und Slogan-Kanten (Kantenglättung). Text und Schrift sind pixelgleich.
+
+**Tests:** html-validate bestanden, Inhaltsprüfung 103/103, HTTP-Tests 181/181 (neu: WOFF2-MIME-Type und Cache, alle `srcset`-Varianten erreichbar), Browser-Tests 220/220 (neu: alle Inhalte ohne JavaScript sichtbar, Schriften werden als WOFF2 geladen).
