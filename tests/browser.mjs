@@ -147,6 +147,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 {
   console.log("== Leistungsseite");
   const az = (page) => page.getAttribute("#d3-stage", "data-az").then(Number);
+  // Wartet, bis die Kamera einen Winkel erreicht hat (langsame CI-Rechner rendern mit wenigen Bildern pro Sekunde)
+  const azIs = (page, v) => page.waitForFunction((v) => document.querySelector("#d3-stage").dataset.az === String(v), v, { timeout: 8000 }).then(() => true, () => false);
   const errorsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(x.message)); page.on("console", (m) => { if (m.type() === "error") e.push(m.text()); }); return e; };
 
   // Desktop: Angebote, Details, Dynamik, 3D mit Maus und Tastatur
@@ -186,17 +188,18 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(await page.locator("#d3-stage canvas").count() === 1, "3D-Szene (WebGL) nach Klick geladen");
   check(await az(page) === 0, "3D startet in der Grundansicht");
   await page.focus("#d3-stage canvas");
-  await page.keyboard.press("ArrowRight"); await page.waitForTimeout(900);
-  check(await az(page) === 20, `Tastatur: Pfeil rechts dreht (${await az(page)}°)`);
+  await page.keyboard.press("ArrowRight");
+  check(await azIs(page, 20), `Tastatur: Pfeil rechts dreht (${await az(page)}°)`);
   const z0 = Number(await page.getAttribute("#d3-stage", "data-zoom"));
-  await page.keyboard.press("+"); await page.waitForTimeout(900);
-  check(Number(await page.getAttribute("#d3-stage", "data-zoom")) < z0, "Tastatur: Plus zoomt heran");
-  await page.keyboard.press("0"); await page.waitForTimeout(1200);
-  check(await az(page) === 0, "Tastatur: 0 setzt zurück");
-  await page.click('.d3-controls [data-act="right"]'); await page.waitForTimeout(1200);
-  check(await az(page) === 45, `Button „Rechts drehen“ (${await az(page)}°)`);
-  await page.click('.d3-controls [data-act="reset"]'); await page.waitForTimeout(1200);
-  check(await az(page) === 0, "Button „Zurücksetzen“");
+  await page.keyboard.press("+");
+  const zoomed = await page.waitForFunction((z) => Number(document.querySelector("#d3-stage").dataset.zoom) < z - 0.1, z0, { timeout: 8000 }).then(() => true, () => false);
+  check(zoomed, "Tastatur: Plus zoomt heran");
+  await page.keyboard.press("0");
+  check(await azIs(page, 0), "Tastatur: 0 setzt zurück");
+  await page.click('.d3-controls [data-act="right"]');
+  check(await azIs(page, 45), `Button „Rechts drehen“ (${await az(page)}°)`);
+  await page.click('.d3-controls [data-act="reset"]');
+  check(await azIs(page, 0), "Button „Zurücksetzen“");
   const box = await page.locator("#d3-stage canvas").boundingBox();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
   await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 8 }); await page.mouse.up();
@@ -211,7 +214,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 
   // Alte Sprungmarken
   page = await desk.newPage();
-  await page.goto(BASE + "/leistungen.html#auftritt", { waitUntil: "networkidle" }); await page.waitForTimeout(500);
+  await page.goto(BASE + "/leistungen.html#auftritt", { waitUntil: "networkidle" });
+  await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(800);
   const top = await page.locator("#service").evaluate((e) => e.getBoundingClientRect().top);
   check(top >= -10 && top < 400, `alte Sprungmarke #auftritt landet bei Service (${Math.round(top)}px)`);
   await page.goto(BASE + "/leistungen.html#umfang-wirkung", { waitUntil: "networkidle" }); await page.waitForTimeout(500);

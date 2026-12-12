@@ -6,14 +6,22 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
   /* ---------- Alte Sprungmarken (Fundament/Auftritt/Wirkung …) auf die neuen Inhalte lenken ---------- */
-  const ALIAS = { "umfang-fundament": "umfang-core", "umfang-auftritt": "umfang-service", "umfang-wirkung": "umfang-focus" };
+  const ALIAS = {
+    fundament: "core", auftritt: "service", wirkung: "focus",
+    "umfang-fundament": "umfang-core", "umfang-auftritt": "umfang-service", "umfang-wirkung": "umfang-focus",
+    betreuung: "monatlich", umfang: "monatlich", vergleich: "monatlich", kundenportal: "monatlich", kosten: "monatlich",
+  };
   const followAlias = () => {
     const id = decodeURIComponent(location.hash.slice(1));
-    const target = ALIAS[id] && document.getElementById(ALIAS[id]);
-    if (target instanceof HTMLDetailsElement) { target.open = true; target.scrollIntoView({ block: "start", behavior: "instant" }); }
+    const target = Object.hasOwn(ALIAS, id) && document.getElementById(ALIAS[id]);
+    if (!target) return;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target.scrollIntoView({ block: "start", behavior: "instant" });
   };
   addEventListener("hashchange", followAlias);
   followAlias();
+  // Schriften können nach dem Sprung noch nachladen und das Layout verschieben: Position einmal nachziehen
+  if (location.hash) document.fonts.ready.then(() => requestAnimationFrame(followAlias));
 
   /* ---------- Website-Angebote: eine gemeinsame Vorschau ---------- */
   const preview = $("#offer-preview");
@@ -108,7 +116,7 @@
       if (loading) return loading;
       stage.classList.add("is-loading");
       startBtn.textContent = "3D wird geladen …";
-      loading = import("/assets/js/demo3d.js?v=20261213").then((m) => {
+      loading = import("/assets/js/demo3d.js?v=20261213-2").then((m) => {
         api = m.start(stage, { reducedMotion: reduced.matches, onChange });
         stage.classList.remove("is-loading"); stage.classList.add("is-live");
         stage.addEventListener("d3:lost", () => { api = null; fail(new Error("WebGL-Kontext verloren")); });

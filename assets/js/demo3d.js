@@ -152,7 +152,7 @@ export function start(root, { reducedMotion = false, onChange = () => {} } = {})
   canvas.setAttribute("aria-describedby", root.dataset.help || "");
 
   const cam = { ...VIEW }, goal = { ...VIEW };
-  let vel = 0, raf = 0, w = 0, h = 0, vp = m4.ident(), eye = [0, 0, 0], lost = false;
+  let vel = 0, raf = 0, w = 0, h = 0, vp = m4.ident(), eye = [0, 0, 0], lost = false, lastFrame = 0;
 
   const resize = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -204,17 +204,20 @@ export function start(root, { reducedMotion = false, onChange = () => {} } = {})
     onChange({ spots, az: cam.az, dist: cam.dist });
   }
 
-  function frame() {
+  // Zeitbasierte Bewegung: gleich schnell bei 30 oder 120 Bildern pro Sekunde
+  function frame(now) {
     raf = 0;
     if (lost) return;
+    const dt = Math.min(100, lastFrame ? now - lastFrame : 16.7); lastFrame = now;
+    const f = dt / 16.7, ease = 1 - Math.exp(-dt / 105);
     let moving = false;
-    if (Math.abs(vel) > 0.0004) { goal.az += vel; vel *= 0.92; moving = true; } else vel = 0;
+    if (Math.abs(vel) > 0.0004) { goal.az += vel * f; vel *= Math.pow(0.92, f); moving = true; } else vel = 0;
     for (const k of ["az", "el", "dist", "ty"]) {
       const d = goal[k] - cam[k];
-      if (Math.abs(d) > 0.0005) { cam[k] += reducedMotion ? d : d * 0.16; moving = true; } else cam[k] = goal[k];
+      if (Math.abs(d) > 0.0005) { cam[k] += reducedMotion ? d : d * ease; moving = true; } else cam[k] = goal[k];
     }
     draw();
-    if (moving) request();
+    if (moving) request(); else lastFrame = 0;
   }
   function request() { if (!raf) raf = requestAnimationFrame(frame); }
 
