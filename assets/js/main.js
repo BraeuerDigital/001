@@ -72,9 +72,16 @@ openTarget();
 
 /* Kontaktformular: Anfrage aus der Leistungsseite vorbelegen (kontakt.html?paket=auftritt).
    Nur feste Werte, der Parameter selbst wird nie in die Seite geschrieben. */
-const PAKETE = { fundament: "das Paket Fundament", auftritt: "das Paket Auftritt", wirkung: "das Paket Wirkung", website: "eine neue Website" };
+const PAKETE = {
+  kompakt: "das Website-Angebot Kompakt", praesenz: "das Website-Angebot Präsenz", dynamik: "das Website-Angebot Dynamik", "3d": "das Website-Angebot 3D-Erlebnis",
+  core: "das Monatsangebot Core", service: "das Monatsangebot Service", focus: "das Monatsangebot Focus",
+  selbst: "die eigene Bereitstellung meiner Website (Quellcode und Hilfe bei der Einrichtung)", website: "eine neue Website",
+};
+// Ältere Links (vor 12/2026) weiter gültig
+Object.assign(PAKETE, { fundament: PAKETE.core, auftritt: PAKETE.service, wirkung: PAKETE.focus });
 const message = $("#message");
-const paket = PAKETE[new URLSearchParams(location.search).get("paket")];
+const paketKey = new URLSearchParams(location.search).get("paket");
+const paket = paketKey && Object.hasOwn(PAKETE, paketKey) ? PAKETE[paketKey] : null;
 if (message && paket && !message.value) message.value = `Ich interessiere mich für ${paket}.\n\n`;
 
 /* Kontaktformular: bereitet nur eine E-Mail im eigenen Mailprogramm vor, es werden keine Daten übertragen */

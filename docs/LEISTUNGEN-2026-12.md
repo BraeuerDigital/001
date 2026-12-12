@@ -1,4 +1,6 @@
-# Neue Leistungsstruktur: Fundament, Auftritt, Wirkung
+# Leistungsseite: Änderungen Dezember 2026
+
+> **Stand 13.12.2026:** Die Pakete Fundament, Auftritt und Wirkung (Abschnitte 1–9) sind durch die neue Struktur in Abschnitt 10 abgelöst. Die Abschnitte 1–9 bleiben als Verlauf stehen.
 
 Stand: 12.12.2026 · Branch `leistungen-monatspakete` · Ausgangsstand: `main` @ `b5b5efe`
 
@@ -111,3 +113,26 @@ Umgesetzt sind die im Migrationsbericht offenen Empfehlungen, soweit sie das Aus
 **Gleiches Aussehen geprüft:** Alle 6 Seiten in 3 Viewports vorher/nachher gerendert und pixelweise verglichen – höchstens 0,23 % der Bildpunkte weichen sichtbar ab, ausschließlich an Logo- und Slogan-Kanten (Kantenglättung). Text und Schrift sind pixelgleich.
 
 **Tests:** html-validate bestanden, Inhaltsprüfung 103/103, HTTP-Tests 181/181 (neu: WOFF2-MIME-Type und Cache, alle `srcset`-Varianten erreichbar), Browser-Tests 220/220 (neu: alle Inhalte ohne JavaScript sichtbar, Schriften werden als WOFF2 geladen).
+
+## 10. Neuaufbau (13.12.2026): vier Website-Angebote, Immersive 3D, Core / Service / Focus
+
+**Neu auf der Leistungsseite**
+
+- Hero mit klarer Aussage und zwei nächsten Schritten; darunter drei Schnellantworten (Welche Website? Was kostet es monatlich? Selbst bereitstellen?).
+- **Website-Erstellung (einmalig):** Kompakt, Präsenz (als Standard für Betriebe mit mehreren Leistungen vorausgewählt), Dynamik und 3D-Erlebnis als kompakte Liste mit Zielgruppe und Unterschied; Details per `<details>`. Eine gemeinsame, animierte Vorschau zeigt den Aufbau des gewählten Angebots. Gemeinsame Leistungen und separat kalkulierte Leistungen stehen einmal darunter. Keine Projektpreise.
+- **Dynamik-Demo:** Umschalter Präsenz ↔ Dynamik am Beispiel einer erfundenen Schreinerei (als Demo gekennzeichnet). Die Dynamik-Fassung ist eine bedienbare Sequenz (Schritte wählen oder abspielen). Das Umschalten funktioniert auch ohne JavaScript.
+- **Immersive 3D:** echte WebGL-Szene (Demo-Tischleuchte aus Geometrie, eigene Shader, ca. 17 KB, keine Bibliothek), lädt erst auf Klick. Bedienung per Maus, Touch (waagerecht drehen, zwei Finger zoomen, senkrecht scrollt die Seite), Tastatur (als Schieberegler) und sichtbare Buttons. Drei Detailpunkte; der Dimmer auf der Rückseite ist erst nach dem Drehen sichtbar. Ohne WebGL bleibt ein gerendertes Standbild mit denselben Details stehen.
+- **Hosting oder eigene Bereitstellung** vor den Monatsangeboten, als Weggabelung ohne Preis.
+- **Core 27 €, Service 73 €, Focus 137 € pro Monat** mit Zeitbudget-Balken (0 / 30 / 75 Minuten), Umfang zum Aufklappen und gemeinsamen Regeln (keine Übertragung, separate Leistungen, externe Gebühren, § 19 UStG).
+- FAQ (7 Fragen) wortgleich im JSON-LD; JSON-LD mit vier Website-Angeboten (ohne Preis) und drei Monatsangeboten (mit Preis).
+- Kontaktübergabe für alle Angebote (`kontakt.html?paket=…`), alte Werte (`fundament`, `auftritt`, `wirkung`) werden auf die neuen Angebote abgebildet.
+
+**Entfernt:** Fundament/Auftritt/Wirkung samt Untertiteln, Schichten-Layout, Vergleichstabelle, Kundenportal-Abschnitt, GEO-/KI-Sichtbarkeits-Leistungen, Abschnitt „Transparent von Anfang an“ (Domain-Übernahme im ersten Jahr, Rechtstexte).
+
+**Auf anderen Seiten (nur Folgeänderungen):** Startseite – Teaser „Weiterentwicklung“ ohne GEO-Versprechen und mit Link auf Focus, Leistungskatalog im JSON-LD auf die neuen Angebote; Kontakt-Vorbelegung in `main.js`; Cache-Version `?v=20261213` auf allen Seiten. Der alte Leistungsblock in `style.css` ist entfernt (eigene `leistungen.css`).
+
+**Tests (lokal, nginx mit Produktionskonfiguration, Google Chrome):** html-validate bestanden · Inhaltsprüfung 189/189 · HTTP-Tests 186/186 · Browser-Tests 253/253 (u. a. Angebotswahl per Maus, Tastatur und Touch, Details, Dynamik-Umschalter per Tastatur, 3D per Maus/Touch/Tastatur/Buttons, senkrechtes Wischen über der Szene scrollt die Seite, WebGL deaktiviert, reduzierte Bewegung, alte Sprungmarken, Kontaktübergabe, kein Overflow, keine Konsolenfehler) · Lighthouse Leistungsseite mobil und Desktop: Performance, Barrierefreiheit, Best Practices je 100.
+
+**Nicht getestet:** echte Geräte (iOS Safari, Android Chrome), Firefox, GPU-Hardware (lokal nur Software-Rendering), Bildschirmleser.
+
+**Offen:** Domain-Übernahme im ersten Jahr steht nicht mehr auf der Seite – bei Bedarf wieder ergänzen. Ob die Hilfe bei der eigenen Bereitstellung berechnet wird, ist nicht angegeben. Die Umsatzsteuer-Angabe weiterhin von der Steuerberatung bestätigen lassen.

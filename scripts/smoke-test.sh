@@ -45,6 +45,9 @@ check_type /assets/img/hero.webp 'image/webp'
 check_type /assets/img/og-image.jpg 'image/jpeg'
 check_type /assets/fonts/Inter-Regular.woff 'font/woff'
 check_type /assets/fonts/Inter-Regular.woff2 'font/woff2'
+# 3D-Demo wird per import() nachgeladen und steht nicht im HTML
+expect_status 200 /assets/js/demo3d.js
+check_type /assets/js/demo3d.js '(application|text)/javascript'
 check_type /favicon.png 'image/png'
 check_type /apple-touch-icon.png 'image/png'
 check_type /robots.txt 'text/plain'

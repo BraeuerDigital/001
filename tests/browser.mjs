@@ -143,76 +143,155 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await ctx.close();
 }
 
-// Leistungsseite: Schichten-Layout, aufklappbare Details, Sprungziele, Vergleichstabelle
+// Leistungsseite: Angebotswahl, Details, Dynamik-Demo, 3D-Demo (Maus, Touch, Tastatur, ohne WebGL), alte Sprungmarken, Kontaktübergabe
 {
   console.log("== Leistungsseite");
-  const box = (page, sel) => page.locator(sel).first().boundingBox();
+  const az = (page) => page.getAttribute("#d3-stage", "data-az").then(Number);
+  const errorsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(x.message)); page.on("console", (m) => { if (m.type() === "error") e.push(m.text()); }); return e; };
 
+  // Desktop: Angebote, Details, Dynamik, 3D mit Maus und Tastatur
   const desk = await browser.newContext({ viewport: VIEWPORTS.desktop });
   let page = await desk.newPage();
+  let errs = errorsOf(page);
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  check(await page.locator(".pk").count() === 3, "drei Monatspakete vorhanden");
-  const prices = await page.locator(".pk .amt").allTextContents();
-  check(prices.join("/") === "27/73/137", `Preise in der Reihenfolge Fundament/Auftritt/Wirkung (${prices.join("/")})`);
-  const [fb, ab, wb, am, wm] = await Promise.all(["#fundament .ly.base", "#auftritt .ly.base", "#wirkung .ly.base", "#auftritt .ly.mid", "#wirkung .ly.mid"].map((s) => box(page, s)));
-  check(Math.abs(fb.y - wb.y) < 1 && Math.abs(fb.y - ab.y) < 1 && Math.abs(am.y - wm.y) < 1, "Desktop: Schichten liegen spaltenübergreifend auf einer Linie (Subgrid)");
-  check(Math.abs(fb.x + fb.width - ab.x) < 1.5, "Desktop: Fundament-Schicht läuft durchgehend unter allen Paketen");
-  const pb = await Promise.all(["#fundament .pk-price", "#auftritt .pk-price", "#wirkung .pk-price"].map((s) => box(page, s)));
-  check(Math.abs(pb[0].y - pb[2].y) < 1, "Desktop: Preise stehen auf gleicher Höhe");
-  check(await page.locator(".slot").first().isVisible(), "Desktop: Platzhalter-Schichten sichtbar");
-
-  // Tastatur: Details mit Enter öffnen und schließen
-  const sum = page.locator("#umfang-auftritt > summary");
-  await sum.focus();
+  check(await page.getAttribute("#offer-preview", "data-current") === "praesenz", "Präsenz ist als Standard vorausgewählt");
+  for (const [key, name] of [["kompakt", "Kompakt"], ["dynamik", "Dynamik"], ["erlebnis-3d", "3D-Erlebnis"], ["praesenz", "Präsenz"]]) {
+    await page.click(`.offer-pick[data-offer="${key}"]`);
+    const state = await page.evaluate(() => ({ cur: document.querySelector("#offer-preview").dataset.current, pressed: [...document.querySelectorAll(".offer-pick[aria-pressed=true]")].map((b) => b.dataset.offer), cap: document.querySelector(".pv-cap").textContent }));
+    check(state.cur === key && state.pressed.join() === key && state.cap.includes(name), `Angebot ${name}: Vorschau und Auswahl wechseln`);
+  }
+  await page.focus('.offer-pick[data-offer="kompakt"]');
   await page.keyboard.press("Enter");
-  check(await page.locator("#umfang-auftritt").evaluate((d) => d.open), "Leistungsumfang per Tastatur (Enter) aufklappbar");
-  await page.keyboard.press("Enter");
-  check(!(await page.locator("#umfang-auftritt").evaluate((d) => d.open)), "Leistungsumfang per Tastatur wieder zuklappbar");
+  check(await page.getAttribute("#offer-preview", "data-current") === "kompakt", "Angebot per Tastatur (Enter) wählbar");
+  const det = page.locator("#dynamik .o-more > summary");
+  await det.focus(); await page.keyboard.press("Enter");
+  check(await page.locator("#dynamik .o-more").evaluate((d) => d.open), "Details eines Angebots per Tastatur aufklappbar");
 
-  // Link „Vollständiger Leistungsumfang“ öffnet das passende Detail
-  await page.click("#wirkung .pk-more");
-  await page.waitForTimeout(400);
-  check(await page.locator("#umfang-wirkung").evaluate((d) => d.open), "Link „Vollständiger Leistungsumfang“ öffnet die Details von Wirkung");
+  // Dynamik-Demo: Umschalten (auch per Tastatur) und Schritte
+  check(await page.locator(".dyn-static").isVisible() && !(await page.locator(".dyn-live").isVisible()), "Dynamik-Demo startet mit der ruhigen Präsenz-Fassung");
+  await page.click('label[for="dyn-b"]');
+  await page.waitForTimeout(300);
+  check(await page.locator(".dyn-live").isVisible() && !(await page.locator(".dyn-static").isVisible()), "Umschalten auf Dynamik zeigt die bedienbare Sequenz");
+  await page.click('.dyn-steps button[data-step="2"]');
+  check(await page.getAttribute(".dyn-live", "data-step") === "2" && await page.getAttribute('.dyn-steps button[data-step="2"]', "aria-pressed") === "true", "Sequenz: Schritt per Klick wählbar");
+  await page.focus("#dyn-b"); await page.keyboard.press("ArrowLeft");
+  check(await page.locator(".dyn-static").isVisible(), "Umschalter per Tastatur (Pfeiltasten) bedienbar");
+
+  // 3D: erst auf Klick laden
+  check(await page.locator("#d3-stage canvas").count() === 0 && await page.locator(".d3-poster").isVisible(), "3D lädt nicht automatisch, Standbild sichtbar");
+  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.includes("demo3d.js")));
+  check(!jsBefore, "3D-Skript wird vor dem Klick nicht geladen");
+  await page.click(".d3-start");
+  await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
+  check(await page.locator("#d3-stage canvas").count() === 1, "3D-Szene (WebGL) nach Klick geladen");
+  check(await az(page) === 0, "3D startet in der Grundansicht");
+  await page.focus("#d3-stage canvas");
+  await page.keyboard.press("ArrowRight"); await page.waitForTimeout(900);
+  check(await az(page) === 20, `Tastatur: Pfeil rechts dreht (${await az(page)}°)`);
+  const z0 = Number(await page.getAttribute("#d3-stage", "data-zoom"));
+  await page.keyboard.press("+"); await page.waitForTimeout(900);
+  check(Number(await page.getAttribute("#d3-stage", "data-zoom")) < z0, "Tastatur: Plus zoomt heran");
+  await page.keyboard.press("0"); await page.waitForTimeout(1200);
+  check(await az(page) === 0, "Tastatur: 0 setzt zurück");
+  await page.click('.d3-controls [data-act="right"]'); await page.waitForTimeout(1200);
+  check(await az(page) === 45, `Button „Rechts drehen“ (${await az(page)}°)`);
+  await page.click('.d3-controls [data-act="reset"]'); await page.waitForTimeout(1200);
+  check(await az(page) === 0, "Button „Zurücksetzen“");
+  const box = await page.locator("#d3-stage canvas").boundingBox();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 8 }); await page.mouse.up();
+  await page.waitForTimeout(1500);
+  check(await az(page) !== 0, `Maus: Ziehen dreht die Leuchte (${await az(page)}°)`);
+  check(!(await page.locator('.d3-spot[data-spot="dimmer"]').evaluate((e) => e.classList.contains("on"))) || (await az(page)) > 90, "Dimmer ist von vorn verdeckt");
+  await page.click('.d3-details button[data-spot="dimmer"]'); await page.waitForTimeout(2200);
+  check(await page.locator('.d3-spot[data-spot="dimmer"]').evaluate((e) => e.classList.contains("on")), "Detail „Dimmer“ dreht die Leuchte zur Rückseite");
+  check((await page.textContent(".d3-status")).includes("Dimmer"), "Detailbeschreibung wird angesagt (Live-Region)");
+  check(errs.length === 0, `Leistungsseite ohne Konsolenfehler ${errs.join(" | ")}`);
   await page.close();
 
-  // Direkter Aufruf mit Sprungziel öffnet den Vergleich
+  // Alte Sprungmarken
   page = await desk.newPage();
-  await page.goto(BASE + "/leistungen.html#vergleich", { waitUntil: "networkidle" });
-  check(await page.locator("#vergleich").evaluate((d) => d.open), "Aufruf mit #vergleich öffnet die Vergleichstabelle");
-  check(await page.locator("#vergleich table th[scope=col]").count() === 3, "Vergleichstabelle mit drei Spaltenköpfen");
+  await page.goto(BASE + "/leistungen.html#auftritt", { waitUntil: "networkidle" }); await page.waitForTimeout(500);
+  const top = await page.locator("#service").evaluate((e) => e.getBoundingClientRect().top);
+  check(top >= -10 && top < 400, `alte Sprungmarke #auftritt landet bei Service (${Math.round(top)}px)`);
+  await page.goto(BASE + "/leistungen.html#umfang-wirkung", { waitUntil: "networkidle" }); await page.waitForTimeout(500);
+  check(await page.locator("#umfang-focus").evaluate((d) => d.open), "alte Sprungmarke #umfang-wirkung öffnet den Umfang von Focus");
+  await page.goto(BASE + "/leistungen.html#umfang-core", { waitUntil: "networkidle" });
+  check(await page.locator("#umfang-core").evaluate((d) => d.open), "Sprungmarke #umfang-core öffnet den Umfang");
+
+  // Kontaktübergabe (ohne echte Nachricht)
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  await scrollThrough(page);
+  await page.click('#service a.btn');
+  await page.waitForURL(/kontakt\.html\?paket=service/);
+  check((await page.inputValue("#message")).startsWith("Ich interessiere mich für das Monatsangebot Service."), "„Service anfragen“ belegt das Kontaktformular vor");
+  for (const [p, want] of [["praesenz", "das Website-Angebot Präsenz"], ["selbst", "die eigene Bereitstellung"], ["auftritt", "das Monatsangebot Service"], ["constructor", null]]) {
+    await page.goto(BASE + `/kontakt.html?paket=${p}`, { waitUntil: "networkidle" });
+    const v = await page.inputValue("#message");
+    check(want ? v.includes(want) : v === "", `Kontakt ?paket=${p}: ${want ? "vorbelegt" : "ignoriert"}`);
+  }
   await page.close();
   await desk.close();
 
-  // Mobil: Karten untereinander, Platzhalter ausgeblendet, alles aufgeklappt ohne Overflow
-  const mob = await browser.newContext({ viewport: VIEWPORTS.mobil });
+  // Mobil mit Touch: Angebote ohne Wischen erreichbar, 3D dreht waagerecht, senkrecht scrollt die Seite
+  const mob = await browser.newContext({ viewport: VIEWPORTS.mobil, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   page = await mob.newPage();
+  errs = errorsOf(page);
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  const [f, a] = await Promise.all([box(page, "#fundament"), box(page, "#auftritt")]);
-  check(f.y + f.height <= a.y, "Mobil: Pakete stehen untereinander");
-  check(!(await page.locator(".slot").first().isVisible()), "Mobil: Platzhalter-Schichten ausgeblendet");
+  for (const key of ["kompakt", "praesenz", "dynamik", "erlebnis-3d"]) {
+    const btn = page.locator(`.offer-pick[data-offer="${key}"]`);
+    await btn.scrollIntoViewIfNeeded(); await btn.tap();
+    check(await page.getAttribute("#offer-preview", "data-current") === key, `Mobil: Angebot ${key} per Tippen erreichbar`);
+  }
+  await page.locator(".d3-start").scrollIntoViewIfNeeded();
+  await page.locator(".d3-start").tap();
+  await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
+  const cdp = await mob.newCDPSession(page);
+  const cb = await page.locator("#d3-stage canvas").boundingBox();
+  const touch = async (pts) => { for (const [type, x, y] of pts) await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }); };
+  const cx = cb.x + cb.width / 2, cy = cb.y + cb.height / 2;
+  await touch([["touchStart", cx - 80, cy], ...Array.from({ length: 8 }, (_, i) => ["touchMove", cx - 80 + (i + 1) * 20, cy]), ["touchEnd"]]);
+  await page.waitForTimeout(1500);
+  check(await az(page) !== 0, `Touch: waagerecht wischen dreht (${await az(page)}°)`);
+  const azBefore = await az(page), y0 = await page.evaluate(() => scrollY);
+  // Senkrecht wischen mit echten Touch-Ereignissen (wie ein Finger)
+  await touch([["touchStart", cx, cy], ...Array.from({ length: 12 }, (_, i) => ["touchMove", cx + (i % 2), cy - (i + 1) * 22]), ["touchEnd"]]);
+  await page.waitForTimeout(800);
+  const y1 = await page.evaluate(() => scrollY);
+  check(y1 - y0 > 100, `Touch: senkrecht wischen über der Szene scrollt die Seite (${Math.round(y1 - y0)}px)`);
+  check(Math.abs((await az(page)) - azBefore) <= 3, "Touch: senkrechtes Wischen dreht die Szene nicht");
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   await page.waitForTimeout(900);
   const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(ov <= 0, `Mobil: alle Details offen ohne horizontalen Overflow (${ov}px)`);
   await page.screenshot({ path: "tests/screenshots/mobil_leistungen_alles_offen.png", fullPage: true });
-  await page.close();
+  check(errs.length === 0, `Mobil ohne Konsolenfehler ${errs.join(" | ")}`);
   await mob.close();
 
-  // Kontaktformular: Paket aus der Leistungsseite wird vorbelegt, unbekannte Werte nicht
-  const ctx = await browser.newContext();
-  page = await ctx.newPage();
-  await page.goto(BASE + "/kontakt.html?paket=wirkung#contact-form", { waitUntil: "networkidle" });
-  check((await page.inputValue("#message")).startsWith("Ich interessiere mich für das Paket Wirkung."), "Kontakt: Paket Wirkung vorbelegt");
-  await page.goto(BASE + "/kontakt.html?paket=%3Cscript%3Ealert(1)%3C%2Fscript%3E", { waitUntil: "networkidle" });
-  check((await page.inputValue("#message")) === "", "Kontakt: unbekannter Paketwert wird ignoriert");
-  await ctx.close();
+  // Ohne WebGL: aussagekräftiges Standbild, Seite bleibt bedienbar
+  const nogl = await browser.newContext({ viewport: VIEWPORTS.desktop });
+  await nogl.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : orig.call(this, t, ...a); }; });
+  page = await nogl.newPage();
+  errs = errorsOf(page);
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  await page.click(".d3-start"); await page.waitForTimeout(1500);
+  check(await page.locator(".d3-poster").isVisible() && await page.locator("#d3-stage canvas").count() === 0, "ohne WebGL: Standbild bleibt sichtbar");
+  check((await page.textContent(".d3-status")).includes("nicht verfügbar") && await page.locator(".d3-start").isDisabled(), "ohne WebGL: klarer Hinweis statt leerer Fläche");
+  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Dimmer") && await page.locator(".d3-details li").count() === 3, "ohne WebGL: Standbild und Detailliste tragen dieselbe Information");
+  await page.click(".faq-list summary");
+  check(await page.locator(".faq-list details").first().evaluate((d) => d.open), "ohne WebGL: Rest der Seite bleibt bedienbar");
+  check(errs.length === 0, `ohne WebGL keine Skriptfehler ${errs.join(" | ")}`);
+  await nogl.close();
 
-  // Reduzierte Bewegung: Schichten sofort sichtbar
+  // Reduzierte Bewegung: Kamera springt ohne Animation, Zeitbudget ohne Wachstumsanimation
   const rm = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "reduce" });
   page = await rm.newPage();
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  const clip = await page.locator("#fundament .ly.base").evaluate((e) => getComputedStyle(e).clipPath);
-  check(clip === "none", `reduzierte Bewegung: Schichten ohne Aufbau-Animation (${clip})`);
+  await page.click(".d3-start"); await page.waitForSelector("#d3-stage.is-live");
+  await page.click('.d3-controls [data-act="right"]'); await page.waitForTimeout(120);
+  check(await az(page) === 45, "reduzierte Bewegung: Drehung ohne Animation");
+  check(await page.locator(".budget-fill").first().evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: keine Balkenanimation");
+  check(await page.locator(".pv-scroll").evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: Vorschau ohne Daueranimation");
   await rm.close();
 }
 
@@ -224,7 +303,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     const page = await ctx.newPage();
     await page.goto(BASE + path, { waitUntil: "networkidle" });
     await page.waitForTimeout(1500);
-    const hidden = await page.evaluate(() => [...document.querySelectorAll(".rv, .pk-grid .ly")].filter((e) => getComputedStyle(e).opacity !== "1" || getComputedStyle(e).clipPath !== "none").length);
+    const hidden = await page.evaluate(() => [...document.querySelectorAll(".rv")].filter((e) => getComputedStyle(e).opacity !== "1").length);
     check(hidden === 0, `ohne JavaScript ${path}: alle Inhalte sichtbar (${hidden} verborgen)`);
     await page.close();
   }

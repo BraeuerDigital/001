@@ -20,7 +20,10 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 ├── robots.txt, sitemap.xml, favicon.png, apple-touch-icon.png
 ├── assets/
 │   ├── css/style.css      Designsystem (Farben als CSS-Variablen)
+│   ├── css/leistungen.css nur für die Leistungsseite
 │   ├── js/main.js         Menü, Header, Reveal, Schnellkontakt, Kontaktformular
+│   ├── js/leistungen.js   Leistungsseite: Angebotsvorschau, Dynamik-Demo, 3D-Steuerung, alte Sprungmarken
+│   ├── js/demo3d.js       3D-Demo (eigene WebGL-Szene, keine Abhängigkeit, wird erst auf Klick geladen)
 │   ├── img/               Bilder (WebP, OG-Bild als JPG)
 │   └── fonts/             Inter / Inter Display, lokal als WOFF2 (+ WOFF als Rückfall; SIL OFL, Lizenz liegt bei)
 ├── Dockerfile             nginx-unprivileged (Non-Root, Port 8080)
@@ -66,11 +69,13 @@ Jeder Push auf `main` oder `sliplane` sowie jeder Pull Request startet automatis
 ## Inhalte ändern
 
 - **Texte:** direkt in der jeweiligen `.html`-Datei. Header und Footer sind in jeder Seite enthalten; bei Änderungen an Navigation/Footer alle Seiten anpassen.
-- **CSS oder JS geändert?** In **allen** HTML-Dateien die Versionsnummer `?v=…` (aktuell `?v=20261212`) auf das aktuelle Datum setzen (Suchen & Ersetzen). Sonst sehen Besucher bis zu einen Tag lang die alte Datei aus dem Cache.
-- **Monatspreise ändern** (Fundament, Auftritt, Wirkung): in `leistungen.html` an allen Stellen anpassen – Paketkarte (`.amt`), Leistungsumfang (Zeile unter dem Paketnamen), Vergleichstabelle (`data-paket`), FAQ „Ist das Hosting im Preis enthalten?“, Meta-/OG-Beschreibung, JSON-LD (`offers.price`) – außerdem `PRICES` in `tests/content-check.mjs` und „ab 27 €“ im Abschnitt „Leistungsbereiche“. `node tests/content-check.mjs` meldet jede vergessene Stelle.
+- **CSS oder JS geändert?** In **allen** HTML-Dateien die Versionsnummer `?v=…` (aktuell `?v=20261213`) auf das aktuelle Datum setzen (Suchen & Ersetzen). Sonst sehen Besucher bis zu einen Tag lang die alte Datei aus dem Cache.
+- **Monatspreise ändern** (Core, Service, Focus): in `leistungen.html` an allen Stellen anpassen – Angebot (`.amt` in `.plan`), FAQ „Was kosten Hosting und Betreuung im Monat?“, Meta-/OG-Beschreibung, JSON-LD (`offers.price`) und die Schnellantwort „Was kostet es monatlich?“ (ab 27 € / ab 73 €) – außerdem `PLANS` in `tests/content-check.mjs`. `node tests/content-check.mjs` meldet jede vergessene Stelle.
 - **FAQ ändern:** Frage/Antwort im HTML **und** wortgleich im JSON-LD (`FAQPage`) anpassen. Die Inhaltsprüfung vergleicht beides.
-- **Kundenportal geht live:** die Kennzeichnungen `<span class="tag">in Entwicklung</span>` / „In Entwicklung“ in `leistungen.html` entfernen, Texte „Sobald es verfügbar ist …“ und die FAQ „Ab wann gibt es das Kundenportal?“ anpassen, den Hinweis im Abschnitt „Analytics & Performance“ entfernen, erst dann einen Login-Link setzen (die Inhaltsprüfung verbietet ihn bis dahin – Regel in `tests/content-check.mjs` mit anpassen).
-- **Website-Pakete (einmalig) freigegeben:** im Abschnitt `#websites` ergänzen; Namen, Preise und Umfänge sind bisher bewusst nicht genannt.
+- **Kundenportal:** wird auf der Leistungsseite bewusst nicht beworben (nur „Kein Kundenportal“ bei Core). Erst wenn es einsatzbereit ist, Texte ergänzen und die Regel „Kundenportal nicht als verfügbar beworben“ in `tests/content-check.mjs` anpassen.
+- **Website-Angebote** (Kompakt, Präsenz, Dynamik, 3D-Erlebnis): ohne Projektpreise – Interessierte bekommen ein individuelles Angebot. Die Vorschau-Texte stehen in `assets/js/leistungen.js` (`CAPTIONS`).
+- **3D-Demo ändern:** Szene in `assets/js/demo3d.js` (Geometrie in `buildScene`, Detailpunkte in `HOTSPOTS`, Texte in `leistungen.html` unter „Was es zu entdecken gibt“). Danach das Standbild `assets/img/demo-3d-leuchte.webp` neu rendern, damit es dieselben Details zeigt (es ist zugleich der Ersatz ohne WebGL).
+- **Alte Sprungmarken** (`#fundament`, `#auftritt`, `#wirkung`, `#umfang-…`, `#kundenportal`, `#vergleich`, `#kosten`, `#betreuung`) sind als unsichtbare Aliase in `leistungen.html` erhalten – nicht löschen, solange alte Links im Umlauf sind.
 - **Bilder austauschen:** Für Header-Logo, Footer-Logo, Slogan und Wasserzeichen gibt es verkleinerte Varianten (`-380`, `-500`, `-700`, `-1120` im Dateinamen), die per `srcset` ausgeliefert werden. Wird eines dieser Bilder ersetzt, die Varianten neu erzeugen oder das `srcset`-Attribut entfernen – sonst zeigen manche Geräte noch das alte Bild. Die Hero-Bilder haben bewusst keine Varianten: Durch `object-fit: cover` werden sie auch auf Smartphones breiter als der Bildschirm dargestellt, kleinere Dateien wären dort unscharf.
 - **Schnellkontakt-Leiste** (Anrufen / WhatsApp): Nummern oben in `assets/js/main.js` unter `CONFIG`. Leer lassen = Leiste bleibt aus.
 - **Neue Seite:** HTML-Datei anlegen (bestehende Seite als Vorlage), in `sitemap.xml` eintragen, Canonical/OG-URL anpassen, BreadcrumbList im JSON-LD ergänzen.
