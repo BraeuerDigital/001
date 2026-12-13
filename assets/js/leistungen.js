@@ -55,6 +55,39 @@
     spatial.addEventListener("pointerleave",()=>{spatial.style.removeProperty("--tilt-x");spatial.style.removeProperty("--tilt-y");});
   }
 
+
+  /* Explicitly controlled exploded view. Never changes the selected offer. */
+  const explode=$(".spatial-explode"), figure=$("#offer-preview");
+  if(explode && figure){
+    const setExploded=(on)=>{
+      figure.classList.toggle("is-exploded",on);
+      explode.setAttribute("aria-pressed",String(on));
+      explode.setAttribute("aria-label",on?"Website-Ebenen zusammenführen":"Website-Ebenen auseinanderfalten");
+      explode.firstChild.textContent=on?"Ebenen zusammenführen ":"Ebenen entdecken ";
+    };
+    explode.addEventListener("click",()=>setExploded(explode.getAttribute("aria-pressed")!=="true"));
+    figure.addEventListener("keydown",e=>{if(e.key==="Escape" && explode.getAttribute("aria-pressed")==="true"){setExploded(false);explode.focus();}});
+    $(".offer-pick").forEach(button=>button.addEventListener("click",()=>setExploded(false)));
+  }
+
+  /* Glass transition and signature react to scroll; one frame per scroll event. */
+  const glass=$(".brand-glass-transition"), signature=$(".brand-signature");
+  if(glass || signature){
+    let motionFrame=0;
+    const update=()=>{
+      motionFrame=0;
+      if(reduced.matches)return;
+      const progress=el=>Math.max(-1,Math.min(1,(innerHeight/2-el.getBoundingClientRect().top)/innerHeight*2));
+      if(glass)glass.style.setProperty("--glass-shift",(progress(glass)*18).toFixed(2)+"px");
+      if(signature)signature.style.setProperty("--signature-angle",(progress(signature)*15).toFixed(2)+"deg");
+    };
+    const request=()=>{if(!motionFrame&&!reduced.matches)motionFrame=requestAnimationFrame(update);};
+    addEventListener("scroll",request,{passive:true});
+    addEventListener("resize",request,{passive:true});
+    reduced.addEventListener("change",()=>{if(reduced.matches){glass?.style.removeProperty("--glass-shift");signature?.style.removeProperty("--signature-angle");}else request();});
+    request();
+  }
+
   /* ---------- Alte Sprungmarken (Fundament/Auftritt/Wirkung …) auf die neuen Inhalte lenken ---------- */
   const ALIAS = {
     fundament: "core", auftritt: "service", wirkung: "focus",
