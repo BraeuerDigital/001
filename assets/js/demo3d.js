@@ -85,34 +85,18 @@ float pool=exp(-r*r*2.4)*.22;gl_FragColor=vec4(vec3(1.,.68,.38)*pool,sh);}`;
 /* ---------- Szene ---------- */
 const COPPER = [0.955, 0.638, 0.538];
 function buildScene() {
-  const parts = [];
-  const add = (geo, mat, m = m4.ident()) => parts.push({ geo, mat, m });
-  // Standfuß: flacher Stein mit gerundeter Kante
-  add(lathe([[0, 0], [0.5, 0], ...arc(0.5, 0.045, 0.045, -Math.PI / 2, Math.PI / 2, 10), [0, 0.09]]), { color: [0.04, 0.038, 0.043], metal: 0, rough: 0.6 });
-  // Stiel und Gelenkring
-  add(lathe([[0.024, 0.09], [0.024, 1.27]], 40), { color: COPPER, metal: 1, rough: 0.22 });
-  add(lathe(arc(0.036, 0.0, 0.016, -Math.PI / 2, Math.PI * 1.5, 16), 48), { color: COPPER, metal: 1, rough: 0.2 }, m4.trans(0, 0.42, 0));
-  add(lathe(arc(0, 1.285, 0.032, -Math.PI / 2, Math.PI / 2, 14), 40), { color: COPPER, metal: 1, rough: 0.18 });
-  // Schirm außen (gebürstetes Kupfer) und innen (warm leuchtend)
-  const shade = [[0.43, 0.8], [0.44, 0.81], [0.4, 0.88], [0.33, 0.98], [0.24, 1.1], [0.15, 1.22], [0.12, 1.25], [0.06, 1.262], [0.024, 1.265]];
-  add(lathe(shade, 128), { color: COPPER, metal: 1, rough: 0.34, brushed: 1 });
-  add(lathe(shade.map(([r, y]) => [r - 0.008, y - 0.004]), 128, true), { color: [1, 0.9, 0.78], metal: 0, rough: 0.8, emit: [0.55, 0.32, 0.16] });
-  // Leuchtmittel
-  add(lathe(arc(0, 1.06, 0.075, -Math.PI / 2, Math.PI / 2, 14), 40), { color: [1, 1, 1], metal: 0, rough: 0.5, emit: [3.2, 2.3, 1.4] });
-  // Dimmer auf der Rückseite (Drehregler, Achse zeigt nach hinten)
-  const knob = m4.mul(m4.trans(0, 0.047, -0.5), m4.rotX(-Math.PI / 2));
-  add(lathe([[0, 0], [0.034, 0], [0.034, 0.1], [0.03, 0.108], [0, 0.108]], 72), { color: COPPER, metal: 1, rough: 0.28, knurl: 1 }, knob);
-  // Kabel nach hinten auf der Tischfläche
-  add(lathe([[0.014, 0], [0.014, 0.9]], 24), { color: [0.08, 0.08, 0.09], metal: 0, rough: 0.9 }, m4.mul(m4.trans(0.12, 0.014, -0.45), m4.rotX(-Math.PI / 2)));
-  return parts;
+ const parts=[], add=(geo,mat,m=m4.ident())=>parts.push({geo,mat,m});
+ const clay={color:[.69,.43,.27],metal:0,rough:.62};
+ const profile=[[0,0],[.22,0],[.27,.035],[.33,.12],[.41,.3],[.44,.52],[.42,.72],[.34,.9],[.23,1.04],[.18,1.15],[.19,1.25],[.205,1.28],[.175,1.28],[.155,1.25],[.15,1.15],[.20,1.04],[.31,.9],[.39,.72],[.41,.52],[.38,.3],[.30,.12],[.23,.06],[0,.06]];
+ add(lathe(profile,128),clay);
+ add(lathe([[0,0],[.065,0],[.065,.014],[0,.014]],48),{color:[.24,.12,.08],metal:0,rough:.7},m4.mul(m4.trans(0,.39,-.435),m4.rotX(-Math.PI/2)));
+ return parts;
 }
-
-export const HOTSPOTS = [
-  { id: "schirm", p: [0.24, 1.0, 0.2], n: norm([0.6, 0.45, 0.5]) },
-  { id: "fuss", p: [-0.4, 0.07, 0.29], n: norm([-0.7, 0.35, 0.55]) },
-  { id: "dimmer", p: [0, 0.047, -0.61], n: [0, 0.1, -1] },
+export const HOTSPOTS=[
+ {id:"rand",p:[.18,1.28,.07],n:norm([.4,.8,.4])},
+ {id:"bauch",p:[.32,.52,.30],n:norm([.7,0,.7])},
+ {id:"detail",p:[0,.39,-.45],n:[0,0,-1]}
 ];
-
 const VIEW = { az: 0.42, el: 0.2, dist: 3.25, ty: 0.6 };
 const LIMITS = { el: [0.02, 0.85], dist: [1.9, 4.6] };
 
@@ -146,7 +130,7 @@ export function start(root, { reducedMotion = false, onChange = () => {} } = {})
   canvas.className = "d3-canvas";
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "slider");
-  canvas.setAttribute("aria-label", "Demo-Leuchte in 3D drehen");
+  canvas.setAttribute("aria-label", "Keramikvase in 3D drehen");
   canvas.setAttribute("aria-valuemin", "0");
   canvas.setAttribute("aria-valuemax", "359");
   canvas.setAttribute("aria-describedby", root.dataset.help || "");
@@ -179,7 +163,7 @@ export function start(root, { reducedMotion = false, onChange = () => {} } = {})
     gl.depthMask(true); gl.disable(gl.BLEND);
     // Leuchte
     gl.useProgram(prog.p);
-    gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform3fv(U.uCam, eye); gl.uniform3fv(U.uBulb, [0, 1.06, 0]);
+    gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform3fv(U.uCam, eye); gl.uniform3fv(U.uBulb, [2, 4, 3]);
     gl.enableVertexAttribArray(prog.aPos); gl.enableVertexAttribArray(prog.aNor);
     for (const pt of parts) {
       const mt = pt.mat;
@@ -230,9 +214,9 @@ export function start(root, { reducedMotion = false, onChange = () => {} } = {})
       const s = HOTSPOTS.find((x) => x.id === id); if (!s) return;
       const want = Math.atan2(s.n[0], s.n[2]);
       goal.az = cam.az + ((((want - cam.az) % TAU) + TAU + Math.PI) % TAU) - Math.PI;
-      const low = id === "fuss" || id === "dimmer";
+      const low = id === "bauch" || id === "detail";
       goal.el = clamp(low ? 0.22 : 0.18, ...LIMITS.el);
-      goal.ty = low ? 0.32 : 0.82;
+      goal.ty = low ? 0.48 : 1.02;
       goal.dist = low ? 2.3 : 2.5; vel = 0; request();
     },
     destroy() { ro.disconnect(); cancelAnimationFrame(raf); canvas.remove(); },
