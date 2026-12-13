@@ -59,10 +59,16 @@ void main(){vec4 w=uM*vec4(aPos,1.);vW=w.xyz;vN=uN*aNor;vL=aPos;gl_Position=uVP*
 const FS = `precision highp float;varying vec3 vW,vN,vL;
 uniform vec3 uCam,uColor,uEmit,uBulb;uniform float uMetal,uRough,uBrushed,uKnurl;
 float h(float n){return fract(sin(n)*43758.5453);}
-vec3 env(vec3 d,float r){float y=d.y;vec3 c=mix(vec3(.018,.02,.026),vec3(.085,.075,.07),smoothstep(-.25,.7,y));
-float s1=pow(max(dot(d,normalize(vec3(.35,.85,.45))),0.),mix(80.,5.,r));float s2=pow(max(dot(d,normalize(vec3(-.95,.25,.2))),0.),mix(48.,4.,r));
-float s3=pow(max(dot(d,normalize(vec3(.2,.1,-1.))),0.),mix(30.,3.,r));
-c+=vec3(1.,.95,.9)*s1*mix(2.1,.22,r)+vec3(.85,.86,1.)*s2*mix(1.2,.12,r)+vec3(.9,.8,.7)*s3*mix(.7,.08,r)+vec3(1.,.66,.36)*smoothstep(0.,-.7,y)*.1;return c;}
+vec3 env(vec3 d,float r){
+ vec3 c=mix(vec3(.012,.012,.014),vec3(.11,.075,.05),smoothstep(-.4,.8,d.y));
+ vec3 a=normalize(vec3(.42,.75,.50)),b=normalize(vec3(-.84,.20,.50)),k=normalize(vec3(.3,.18,-1.));
+ float soft=mix(85.,8.,r);
+ float s1=pow(max(dot(d,a),0.),soft);
+ float strip=exp(-pow(dot(d,normalize(vec3(.92,-.22,.31)))/mix(.055,.20,r),2.))*smoothstep(-.3,.45,d.y);
+ float s2=pow(max(dot(d,b),0.),mix(45.,5.,r));
+ float s3=pow(max(dot(d,k),0.),mix(65.,6.,r));
+ return c+vec3(1.,.92,.80)*(s1*4.2+strip*1.65)+vec3(.72,.76,.83)*s2*.75+vec3(1.,.55,.24)*s3*2.7;
+}
 void main(){vec3 N=normalize(vN);float rough=uRough;
 if(uKnurl>.5){float t=atan(vL.z,vL.x);vec3 tg=vec3(-sin(t),0.,cos(t));N=normalize(N+tg*sin(t*72.)*.35*step(.012,vL.y)*step(vL.y,.098));}
 if(uBrushed>.5){rough=clamp(rough+(h(floor(vL.y*700.))-.5)*.1,.05,1.);}
@@ -76,19 +82,22 @@ vec3 Lb=uBulb-vW;float db=length(Lb);Lb/=db;float bl=max(dot(N,Lb),0.)/(1.+db*db
 vec3 col=kd*uColor*(NdL*vec3(1.,.95,.88)*1.25+env(N,1.)*.9+bulb)+env(R,rough)*F+spec+uMetal*uColor*bulb*.35+uEmit;
 col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
 const FLOOR_VS = `attribute vec3 aPos;uniform mat4 uVP;varying vec2 vP;void main(){vP=aPos.xz;gl_Position=uVP*vec4(aPos,1.);}`;
-const FLOOR_FS = `precision highp float;varying vec2 vP;void main(){float r=length(vP);float sh=smoothstep(.95,.1,r)*.62;
+const FLOOR_FS = `precision highp float;varying vec2 vP;void main(){float r=length(vP);float sh=(1.-smoothstep(.1,.95,r))*.62;
 float pool=exp(-r*r*2.4)*.22;gl_FragColor=vec4(vec3(1.,.68,.38)*pool,sh);}`;
 
 /* Organic closed ribbon, with a rounded rectangular cross-section. */
 function ribbon(){
- const pos=[],nor=[],idx=[],N=192,M=32;
- const center=t=>[.73*Math.cos(t),.67*Math.sin(t)+.78,.22*Math.sin(2*t+.45)];
+ const pos=[],nor=[],idx=[],N=256,M=48;
+ // A sculptural figure-eight knot: a continuous, thick machined ribbon.
+ const center=t=>{const R=.64+.30*Math.cos(3*t);return [R*Math.cos(2*t),.91+R*Math.sin(2*t),.34*Math.sin(3*t)];};
  const vertex=(t,q)=>{
   const c=center(t),T=norm(sub(center(t+.001),center(t-.001)));
   const U=norm(cross(T,[0,0,1])),V=norm(cross(T,U));
-  const angle=.5*t+.45, A=U.map((v,i)=>v*Math.cos(angle)+V[i]*Math.sin(angle)), B=U.map((v,i)=>-v*Math.sin(angle)+V[i]*Math.cos(angle));
-  const p=Math.cos(q),z=Math.sin(q),w=.27*Math.sign(p)*Math.pow(Math.abs(p),.45),d=.065*Math.sign(z)*Math.pow(Math.abs(z),.45);
-  return c.map((v,i)=>v+A[i]*w+B[i]*d);
+  const angle=t+.46*Math.sin(3*t),A=U.map((v,i)=>v*Math.cos(angle)+V[i]*Math.sin(angle)),B=U.map((v,i)=>-v*Math.sin(angle)+V[i]*Math.cos(angle));
+  const p=Math.cos(q),z=Math.sin(q),w=.19*Math.sign(p)*Math.pow(Math.abs(p),.52),d=.071*Math.sign(z)*Math.pow(Math.abs(z),.52);
+  // Fine, continuous flutes follow the curve, like machined bronze.
+  const groove=.007*Math.cos(q*16)*Math.pow(Math.abs(z),4);
+  return c.map((v,i)=>v+A[i]*w+B[i]*(d+groove*z));
  };
  for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){
   const t=i/N*TAU,q=j/M*TAU,p=vertex(t,q);
@@ -99,10 +108,10 @@ function ribbon(){
  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+M+1;idx.push(a,b,a+1,b,b+1,a+1);}
  return {pos,nor,idx};
 }
-function buildScene(){return [{geo:ribbon(),mat:{color:[.92,.53,.32],metal:1,rough:.27,brushed:1},m:m4.ident()}];}
+function buildScene(){return [{geo:ribbon(),mat:{color:[.92,.54,.30],metal:1,rough:.19,brushed:1},m:m4.ident()}];}
 export const HOTSPOTS=[];
-const VIEW={az:.20,el:.10,dist:4.1,ty:.78};
-const LIMITS={el:[-.25,.55],dist:[3.5,5]};
+const VIEW={az:.20,el:.10,dist:5.0,ty:.91};
+const LIMITS={el:[-.25,.55],dist:[4.4,6]};
 export function start(root, { reducedMotion = false, onChange = () => {} } = {}) {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });
