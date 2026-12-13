@@ -17,7 +17,7 @@
       if(!origin)origin=now;
       const t=(now-origin)/1000;
       const sc=Math.min(1,Math.max(0,-hero.getBoundingClientRect().top/hero.offsetHeight));
-      model.pose(.20+Math.sin(t*.38)*.33+mx*.28+sc*.22,.10+my*.12+Math.sin(t*.27)*.04);
+      model.pose(.20+Math.sin(t*.30)*.52+mx*.36+sc*.34,.10+my*.12+Math.sin(t*.27)*.04);
       frame=requestAnimationFrame(animate);
     };
     const resume=()=>{if(visible && model && !frame && !document.hidden && !reduced.matches)frame=requestAnimationFrame(animate);};
@@ -27,7 +27,7 @@
       if(!visible){pause();return;}
       if(!loading && !model){
         loading=true;
-        import("./brand-sculpture.js?v=20261214-6").then(m=>{
+        import("./brand-sculpture.js?v=20261214-8").then(m=>{
           model=m.start(art);
           art.querySelector("canvas")?.addEventListener("webglcontextlost",()=>{pause();model?.destroy();model=null;art.classList.remove("is-rendered");},{once:true});
           art.classList.add("is-rendered");resume();
