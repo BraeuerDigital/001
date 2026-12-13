@@ -5,6 +5,56 @@
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+
+  /* Organic sculpture: render only in view, respect reduced motion, retain static fallback. */
+  const art = $("#brand-sculpture");
+  if (art && !reduced.matches && "IntersectionObserver" in window) {
+    let model=null, loading=false, visible=false, frame=0, origin=0, mx=0, my=0;
+    const hero=art.closest(".hero");
+    const animate=(now)=>{
+      frame=0;
+      if(!visible || document.hidden || !model || reduced.matches)return;
+      if(!origin)origin=now;
+      const t=(now-origin)/1000;
+      const sc=Math.min(1,Math.max(0,-hero.getBoundingClientRect().top/hero.offsetHeight));
+      model.pose(.20+Math.sin(t*.38)*.33+mx*.28+sc*.22,.10+my*.12+Math.sin(t*.27)*.04);
+      frame=requestAnimationFrame(animate);
+    };
+    const resume=()=>{if(visible && model && !frame && !document.hidden && !reduced.matches)frame=requestAnimationFrame(animate);};
+    const pause=()=>{cancelAnimationFrame(frame);frame=0;};
+    const observer=new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting;
+      if(!visible){pause();return;}
+      if(!loading && !model){
+        loading=true;
+        import("./brand-sculpture.js?v=20261214-6").then(m=>{
+          model=m.start(art);
+          art.querySelector("canvas")?.addEventListener("webglcontextlost",()=>{pause();model?.destroy();model=null;art.classList.remove("is-rendered");},{once:true});
+          art.classList.add("is-rendered");resume();
+        }).catch(()=>{art.querySelector("canvas")?.remove();});
+      }else resume();
+    },{rootMargin:"50px"});
+    observer.observe(art);
+    hero.addEventListener("pointermove",e=>{
+      if(e.pointerType!=="mouse")return;
+      const r=hero.getBoundingClientRect();mx=(e.clientX-r.left)/r.width*2-1;my=(e.clientY-r.top)/r.height*2-1;
+    },{passive:true});
+    hero.addEventListener("pointerleave",()=>{mx=0;my=0;});
+    document.addEventListener("visibilitychange",()=>document.hidden?pause():resume());
+    reduced.addEventListener("change",()=>{if(reduced.matches){pause();model?.destroy();model=null;art.classList.remove("is-rendered");}});
+  }
+  /* Spatial website preview: a small pointer-controlled camera shift. */
+  const spatial=$(".spatial-stage");
+  if(spatial){
+    spatial.addEventListener("pointermove",e=>{
+      if(reduced.matches||e.pointerType!=="mouse")return;
+      const r=spatial.getBoundingClientRect();
+      spatial.style.setProperty("--tilt-x",(3-((e.clientY-r.top)/r.height-.5)*8)+"deg");
+      spatial.style.setProperty("--tilt-y",(-8+((e.clientX-r.left)/r.width-.5)*14)+"deg");
+    },{passive:true});
+    spatial.addEventListener("pointerleave",()=>{spatial.style.removeProperty("--tilt-x");spatial.style.removeProperty("--tilt-y");});
+  }
+
   /* ---------- Alte Sprungmarken (Fundament/Auftritt/Wirkung …) auf die neuen Inhalte lenken ---------- */
   const ALIAS = {
     fundament: "core", auftritt: "service", wirkung: "focus",
