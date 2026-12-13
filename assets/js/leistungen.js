@@ -91,7 +91,7 @@
     const report = () => {
       status.textContent = found.size === detailBtns.length
         ? "Alle drei Details entdeckt – auch den Dimmer auf der Rückseite."
-        : `${found.size} von ${detailBtns.length} Details entdeckt${found.has("dimmer") ? "" : " – dreh die Leuchte, hinten wartet noch etwas."}`;
+        : `${found.size} von ${detailBtns.length} Details entdeckt${found.has("detail") ? "" : " – dreh die Vase, hinten wartet noch etwas."}`;
     };
     const discover = (id) => {
       if (found.has(id)) return;
@@ -116,7 +116,7 @@
       if (loading) return loading;
       stage.classList.add("is-loading");
       startBtn.textContent = "3D wird geladen …";
-      loading = import("/assets/js/demo3d.js?v=20261213-2").then((m) => {
+      loading = import("/assets/js/demo3d.js?v=20261214-5").then((m) => {
         api = m.start(stage, { reducedMotion: reduced.matches, onChange });
         stage.classList.remove("is-loading"); stage.classList.add("is-live");
         stage.addEventListener("d3:lost", () => { api = null; fail(new Error("WebGL-Kontext verloren")); });
