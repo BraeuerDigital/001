@@ -114,7 +114,8 @@ const VIEW={az:.20,el:.10,dist:5.0,ty:.91};
 const LIMITS={el:[-.25,.55],dist:[4.4,6]};
 export function start(root, { reducedMotion = false, onChange = () => {} } = {}) {
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });
+  // This decorative effect has a still image; avoid a costly software renderer for it.
+  const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
   if (!gl) throw new Error("WebGL nicht verfügbar");
 
   const compile = (vs, fs) => {

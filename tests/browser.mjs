@@ -162,6 +162,19 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     const state = await page.evaluate(() => ({ cur: document.querySelector("#offer-preview").dataset.current, pressed: [...document.querySelectorAll(".offer-pick[aria-pressed=true]")].map((b) => b.dataset.offer), cap: document.querySelector(".pv-cap").textContent }));
     check(state.cur === key && state.pressed.join() === key && state.cap.includes(name), `Angebot ${name}: Vorschau und Auswahl wechseln`);
   }
+  const layers = page.locator(".spatial-explode");
+  await layers.click();
+  check(await layers.getAttribute("aria-pressed") === "true" && await page.locator("#offer-preview.is-exploded[data-current=praesenz]").count() === 1,
+    "Ebenen öffnen, ohne das gewählte Angebot zu ändern");
+  await page.keyboard.press("Escape");
+  check(await layers.getAttribute("aria-pressed") === "false" && await page.locator("#offer-preview.is-exploded").count() === 0 &&
+    await layers.evaluate((b) => document.activeElement === b), "Escape schließt die Ebenen und gibt den Fokus zurück");
+  await layers.click();
+  await page.locator('.offer-pick[data-offer="dynamik"]').click();
+  check(await layers.getAttribute("aria-pressed") === "false" && await page.locator("#offer-preview.is-exploded").count() === 0,
+    "Angebotswechsel schließt die Ebenen wieder");
+  check(await page.locator(".ribbon-segment").first().evaluate((e) => getComputedStyle(e).animationName !== "none"),
+    "Dynamik: die räumliche Vorschau animiert sich ohne reduzierte Bewegung");
   await page.focus('.offer-pick[data-offer="kompakt"]');
   await page.keyboard.press("Enter");
   check(await page.getAttribute("#offer-preview", "data-current") === "kompakt", "Angebot per Tastatur (Enter) wählbar");
@@ -295,7 +308,9 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await page.click('.d3-controls [data-act="right"]'); await page.waitForTimeout(120);
   check(await az(page) === 45, "reduzierte Bewegung: Drehung ohne Animation");
   check(await page.locator(".budget-fill").first().evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: keine Balkenanimation");
-  check(await page.locator(".pv-scroll").evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: Vorschau ohne Daueranimation");
+  await page.locator('.offer-pick[data-offer="dynamik"]').click();
+  check(await page.locator(".ribbon-segment").first().evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: räumliche Vorschau bleibt statisch");
+  check(await page.locator(".brand-light-sweep").evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: kein Lichtschwenk im Hero");
   await rm.close();
 }
 

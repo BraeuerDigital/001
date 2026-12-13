@@ -8,9 +8,9 @@
 
   /* Organic sculpture: render only in view, respect reduced motion, retain static fallback. */
   const art = $("#brand-sculpture");
-  if (art && !reduced.matches && "IntersectionObserver" in window) {
+  const hero = art?.closest(".hero");
+  if (hero && !reduced.matches && "IntersectionObserver" in window) {
     let model=null, loading=false, visible=false, frame=0, origin=0, mx=0, my=0;
-    const hero=art.closest(".hero");
     const animate=(now)=>{
       frame=0;
       if(!visible || document.hidden || !model || reduced.matches)return;
@@ -27,7 +27,8 @@
       if(!visible){pause();return;}
       if(!loading && !model){
         loading=true;
-        import("./brand-sculpture.js?v=20261214-8").then(m=>{
+        import("./brand-sculpture.js?v=20261214-ci1").then(m=>{
+          if (reduced.matches) return;
           model=m.start(art);
           art.querySelector("canvas")?.addEventListener("webglcontextlost",()=>{pause();model?.destroy();model=null;art.classList.remove("is-rendered");},{once:true});
           art.classList.add("is-rendered");resume();
@@ -67,7 +68,7 @@
     };
     explode.addEventListener("click",()=>setExploded(explode.getAttribute("aria-pressed")!=="true"));
     figure.addEventListener("keydown",e=>{if(e.key==="Escape" && explode.getAttribute("aria-pressed")==="true"){setExploded(false);explode.focus();}});
-    $(".offer-pick").forEach(button=>button.addEventListener("click",()=>setExploded(false)));
+    $$(".offer-pick").forEach(button=>button.addEventListener("click",()=>setExploded(false)));
   }
 
   /* Glass transition and signature react to scroll; one frame per scroll event. */
@@ -95,7 +96,8 @@
     betreuung: "monatlich", umfang: "monatlich", vergleich: "monatlich", kundenportal: "monatlich", kosten: "monatlich",
   };
   const followAlias = () => {
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
     const target = Object.hasOwn(ALIAS, id) && document.getElementById(ALIAS[id]);
     if (!target) return;
     if (target instanceof HTMLDetailsElement) target.open = true;
@@ -118,9 +120,10 @@
     const caption = $(".pv-cap", preview);
     const picks = $$(".offer-pick");
     const select = (key, fromUser) => {
+      if (!Object.hasOwn(CAPTIONS, key)) return;
       picks.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.offer === key)));
       preview.dataset.current = key;
-      caption.innerHTML = CAPTIONS[key];
+      if (caption) caption.innerHTML = CAPTIONS[key];
       // Mobil liegt die Vorschau über der Liste: nach der Auswahl sichtbar machen
       if (fromUser && matchMedia("(max-width: 960px)").matches) {
         const r = preview.getBoundingClientRect();
@@ -199,16 +202,19 @@
       if (loading) return loading;
       stage.classList.add("is-loading");
       startBtn.textContent = "3D wird geladen …";
-      loading = import("/assets/js/demo3d.js?v=20261213-2").then((m) => {
+      loading = import("./demo3d.js?v=20261213-2").then((m) => {
         api = m.start(stage, { reducedMotion: reduced.matches, onChange });
         stage.classList.remove("is-loading"); stage.classList.add("is-live");
-        stage.addEventListener("d3:lost", () => { api = null; fail(new Error("WebGL-Kontext verloren")); });
+        stage.addEventListener("d3:lost", () => { api?.destroy(); api = null; fail(new Error("WebGL-Kontext verloren")); }, { once: true });
         report();
         return api;
       }).catch((e) => { fail(e); throw e; });
       return loading;
     };
-    const run = (fn) => (api ? fn(api) : load().then(fn).catch(() => {}));
+    const run = (fn) => {
+      if (!fn || startBtn.disabled) return;
+      return api ? fn(api) : load().then(fn).catch(() => {});
+    };
     const focusSpot = (id) => run((a) => {
       a.focus(id); discover(id); selected = id;
       detailBtns.forEach((b) => b.setAttribute("aria-current", String(b.dataset.spot === id)));
