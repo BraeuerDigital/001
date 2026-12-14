@@ -5,6 +5,8 @@
   const $ = (s, root = page) => root.querySelector(s);
   const all = (s, root = page) => [...root.querySelectorAll(s)];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let userPaused = false;
+  const hasMotion = () => !reduce.matches && !userPaused;
   const motion = $("#dynamik-demo");
   const motionTitle = $(".motion-story span"), motionStatus = $(".motion-status");
   const motionControls = $(".motion-controls"), motionButtons = all("[data-motion]");
@@ -17,7 +19,7 @@
     all("img[loading=lazy]", motion).forEach((image) => { image.loading = "eager"; });
   };
   const replay = (element) => {
-    if (!element || reduce.matches) return;
+    if (!element || !hasMotion()) return;
     element.classList.remove("appear");
     requestAnimationFrame(() => { if (!element.hidden) element.classList.add("appear"); });
   };
@@ -50,7 +52,7 @@
   const planButtons = planCandidates.every(({panel}) => panel) ? planCandidates.map(({link, key, panel}) => {
     const button = document.createElement("button");
     button.type = "button";
-    for (const attr of ["class", "data-plan", "aria-labelledby", "aria-describedby"]) {
+    for (const attr of ["class", "data-plan", "aria-labelledby"]) {
       button.setAttribute(attr, link.getAttribute(attr));
     }
     button.setAttribute("aria-controls", panel.id);
@@ -142,30 +144,50 @@
     }
   }
   const hero = $(".atelier-hero");
+  const eclipseToggle = $(".eclipse-toggle");
   if (hero) {
     let visible = true, frame = 0;
     const clamp = (x) => Math.min(1, Math.max(0, x));
     const paint = () => {
       frame = 0;
       const rect = hero.getBoundingClientRect();
-      const p = reduce.matches ? 0 : clamp(-rect.top / Math.max(1, rect.height * .77));
-      const mobile = innerWidth <= 720;
-      hero.style.setProperty("--hero-scale", (1.02 + p * (mobile ? .23 : .28)).toFixed(3));
-      hero.style.setProperty("--hero-y", Math.round(p * (mobile ? 54 : 38)) + "px");
-      hero.style.setProperty("--hero-copy-offset", Math.round(-p * (mobile ? 23 : 26)) + "px");
-      hero.style.setProperty("--orbit-drift", Math.round(-p * (mobile ? 76 : 70)) + "px");
-      hero.style.setProperty("--orbit-tilt", (p * 12).toFixed(1) + "deg");
-      hero.style.setProperty("--meteor-scroll-y", (-p * (mobile ? 88 : 72)).toFixed(1) + "px");
-      hero.style.setProperty("--meteor-scroll-turn", (p * (mobile ? 16 : 12)).toFixed(1) + "deg");
+      const p = hasMotion() ? clamp(-rect.top / Math.max(1, rect.height * .61)) : 0;
+      const mobile = innerWidth <= 790;
+      hero.style.setProperty("--eclipse-open-x", (-p * 67).toFixed(2) + "%");
+      hero.style.setProperty("--eclipse-open-y", (p * 29).toFixed(2) + "%");
+      hero.style.setProperty("--eclipse-lift", (p * (mobile ? 205 : 138)).toFixed(1) + "px");
+      hero.style.setProperty("--eclipse-drift", (-p * 108).toFixed(1) + "px");
+      hero.style.setProperty("--eclipse-zoom", (1 + p * .25).toFixed(3));
+      hero.style.setProperty("--eclipse-tilt", (p * -19).toFixed(1) + "deg");
+      hero.style.setProperty("--hero-copy-offset", (-p * (mobile ? 32 : 52)).toFixed(1) + "px");
     };
-    const queue = () => { if (visible && !frame && !reduce.matches) frame = requestAnimationFrame(paint); };
+    const queue = () => { if (visible && !frame && hasMotion()) frame = requestAnimationFrame(paint); };
     if ("IntersectionObserver" in window) {
-      new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) queue(); }, { rootMargin:"80px" }).observe(hero);
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        page.dataset.eclipseAway = String(!visible);
+        if (visible) queue();
+      }, { rootMargin:"80px" }).observe(hero);
     }
+    const sync = () => {
+      page.dataset.universeMotion = hasMotion() ? "on" : "off";
+      if (eclipseToggle) {
+        eclipseToggle.hidden = reduce.matches;
+        eclipseToggle.querySelector(".toggle-label").textContent = userPaused ? "Bewegung fortsetzen" : "Bewegung pausieren";
+        eclipseToggle.querySelector(".toggle-glyph").textContent = userPaused ? "▶" : "Ⅱ";
+      }
+      if (frame) cancelAnimationFrame(frame);
+      paint();
+    };
+    eclipseToggle?.addEventListener("click", () => {
+      userPaused = !userPaused;
+      sync();
+      page.dispatchEvent(new Event("universetoggle"));
+    });
     addEventListener("scroll", queue, { passive:true });
     addEventListener("resize", queue, { passive:true });
-    reduce.addEventListener("change", () => { if (frame) cancelAnimationFrame(frame); paint(); });
-    queue();
+    reduce.addEventListener("change", sync);
+    sync();
   }
 
   // The layout is readable before hydration. Motion follows real scrolling
@@ -178,10 +200,10 @@
   let frame = 0, currentChapter = "";
   const paintFlow = () => {
     frame = 0;
-    if (reduce.matches) return;
+    if (!hasMotion()) return;
     const h = document.documentElement.clientHeight;
     const compact = innerWidth <= 760;
-    const amplitude = compact ? 17 : 36;
+    const amplitude = compact ? 28 : 46;
     const boxes = [...near].map((el) => [el, el.getBoundingClientRect()]);
     const motionBox = !manualMotion && motion ? motion.getBoundingClientRect() : null;
     let active = "", closest = Infinity;
@@ -201,6 +223,15 @@
         }
       }
     }
+    for (const [el, box] of boxes) {
+      const t = clamp((h - box.top) / (h + box.height * .65));
+      const host = el.classList.contains("chapter") || el.classList.contains("plans") ? el : el.closest(".choice,.plans-sec,.faq");
+      if (!host) continue;
+      host.style.setProperty("--universe-line", ((t - .5) * 21).toFixed(1) + "px");
+      host.style.setProperty("--universe-stretch", (.58 + t * .45).toFixed(3));
+      host.style.setProperty("--universe-opacity", (.32 + t * .45).toFixed(3));
+      host.style.setProperty("--universe-tilt", ((t - .5) * 43).toFixed(1) + "deg");
+    }
     if (active !== currentChapter) {
       currentChapter = active;
       nav.forEach((link) => {
@@ -217,7 +248,7 @@
       if (wanted === 1 || (image?.complete && image.naturalWidth)) setMotion(String(wanted));
     }
   };
-  const queueFlow = () => { if (!frame && !reduce.matches) frame = requestAnimationFrame(paintFlow); };
+  const queueFlow = () => { if (!frame && hasMotion()) frame = requestAnimationFrame(paintFlow); };
   if ("IntersectionObserver" in window) {
     near.clear();
     const observer = new IntersectionObserver((entries) => {
@@ -233,14 +264,16 @@
   window.addEventListener("resize", queueFlow, {passive:true});
   page.addEventListener("load", queueFlow, true);
   page.addEventListener("toggle", queueFlow, true);
-  reduce.addEventListener("change", () => {
-    if (reduce.matches) {
+  const syncFlow = () => {
+    if (!hasMotion()) {
       cancelAnimationFrame(frame);
       frame = 0;
       nav.forEach((link) => link.removeAttribute("aria-current"));
       currentChapter = "";
       if (!manualMotion) setMotion("1");
     } else queueFlow();
-  });
+  };
+  reduce.addEventListener("change", syncFlow);
+  page.addEventListener("universetoggle", syncFlow);
   queueFlow();
 })();

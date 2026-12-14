@@ -4,9 +4,11 @@
 
 Die Designstudie Orbit ersetzt das bisherige Möbelmotiv: Ein dunkler, kupfergeäderter Kern schwebt zwischen unterschiedlich geneigten Kupferbahnen. Der Himmel liegt in mehreren Tiefen, damit Sterne und Nebel beim Scrollen unterschiedlich schnell ziehen. Die Seite führt vom ersten Blick über die verschiedenen Leistungsstufen bis zum frei drehbaren Objekt. Die bestehende Bräuer.Digital-Typografie, die Kupfer-Buttons, alle Preise sowie die drei Monatskarten und ihr Vergleich bleiben erhalten.
 
-## Kupferflug
+## Kupferfinsternis
 
-Im mobilen Hero liegt Orbit schon im ersten Bildschirm hinter der Typografie. Drei einmalige Kupferspuren und eine kurze Kamerabewegung sind rein in CSS animiert. Beim ersten Scroll bewegen sich Bild, Text und Sternenschicht unterschiedlich weit. Wer reduzierte Bewegung nutzt, sieht dasselbe Motiv ohne diese Effekte. Die Kapitel behalten den wechselnden Aufbau, erhalten aber unterschiedliche Lichtakzente. Die drei Monatskarten bilden eine kleine Konstellation; jedes Paket hat ein eigenes dekoratives Symbol.
+Die Finsternis ist eine eigene Szene aus getrennten Himmels-, Korona-, Sonnen- und Mondschichten statt eines statischen Hero-Fotos. Schon beim Öffnen atmet die Korona, der Mond driftet leicht und Kupferspuren kreuzen den Sternenhimmel. Beim Scrollen zieht der Mond aus der Silhouette, während Sonne, Sterne und Text verschiedene Wege zurücklegen. Der zusammenhängende Sternenhimmel, kupferne Lichtlinien und die gestaffelte Bewegung führen durch alle vier Angebotskapitel, Bereitstellung, Monatsangebote, Vergleich, FAQ und Abschluss. Inhalte und Preise ändern sich nicht.
+
+Die Bewegung respektiert die Systemeinstellung für reduzierte Bewegung und lässt sich im Einstieg auch direkt pausieren und fortsetzen. Die Szene bleibt dabei sichtbar und alle Links und Demos bleiben bedienbar. Unterhalb des Einstiegs werden nicht sichtbare Daueranimationen der ersten Szene pausiert; ohne JavaScript bleibt die Seite statisch nutzbar.
 
 ## Bewegung und Bedienbarkeit
 

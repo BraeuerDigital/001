@@ -143,35 +143,43 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await ctx.close();
 }
 
-// Kupferflug: entrance visibly animates above the fold, without autoplay media.
-for (const width of [390,1440]) {
-  const life = await browser.newContext({viewport:{width,height:width===390?720:900},reducedMotion:"no-preference"});
+// Kupferfinsternis: persistent, scroll-coupled and independently pausable.
+for (const width of [320,390,1440]) {
+  const life = await browser.newContext({viewport:{width,height:width<600?720:900},reducedMotion:"no-preference"});
   const p = await life.newPage();
   await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  const hero = p.locator(".atelier-hero--meteor");
-  const meteor = hero.locator(".meteor-track--one i");
-  const flight = await meteor.evaluate(e=>{
-    const a=e.getAnimations()[0];
-    if(!a) return null;
-    a.pause();a.currentTime=325;
-    const first={x:e.getBoundingClientRect().right,y:e.getBoundingClientRect().bottom,o:+getComputedStyle(e).opacity};
-    a.currentTime=760;
-    const last={x:e.getBoundingClientRect().right,y:e.getBoundingClientRect().bottom,o:+getComputedStyle(e).opacity};
-    a.cancel();
-    return {first,last,viewport:innerHeight};
-  });
-  check(flight && flight.first.o>.65 && flight.last.o>.55 && flight.last.x-flight.first.x>85 && flight.last.y<flight.viewport, width+"px: Kupferspur bewegt sich sichtbar im ersten Bildschirm");
-  check(await hero.locator(".atelier-hero-art").evaluate(e=>e.getAnimations().some(a=>a.animationName==="meteor-arrive")), width+"px: Orbit-Einstieg animiert ohne Video");
+  const hero = p.locator(".atelier-hero--eclipse");
+  const moon = hero.locator(".eclipse-moon");
+  const sun = hero.locator(".eclipse-sun");
+  const bounds = await sun.boundingBox();
+  check(bounds && bounds.y > 55 && bounds.y+bounds.height < (width<600?430:820), width+"px: Kupfersonne liegt im ersten Bildschirm");
+  check(await moon.evaluate(e=>e.getAnimations().some(a=>a.animationName==="eclipse-libration" && a.effect.getTiming().iterations===Infinity)), width+"px: Der Mond bewegt sich schon im Stand");
+  check(await hero.locator(".eclipse-comet").first().evaluate(e=>{
+    const f=e.getAnimations()[0]; if(!f || f.effect.getTiming().iterations!==Infinity) return false;
+    f.pause(); f.currentTime=530; const a=e.getBoundingClientRect().right;
+    f.currentTime=900; const b=e.getBoundingClientRect().right;
+    f.play(); return b>a+12;
+  }), width+"px: Kupferspuren ziehen wiederholt durchs Bild");
   check(await hero.locator(".atelier-actions a").first().isVisible() && await p.locator("video").count()===0, width+"px: Anfragewege sichtbar, kein Autoplay-Medium");
   await p.evaluate(()=>scrollTo({top:185,behavior:"instant"}));
-  check(await p.waitForFunction(()=>parseFloat(document.querySelector(".meteor-sky").closest("section").style.getPropertyValue("--meteor-scroll-y"))<-8,null,{timeout:3500}).then(()=>true,()=>false), width+"px: Sternenschicht reagiert gleich auf den ersten Scroll");
+  check(await p.waitForFunction(()=>parseFloat(document.querySelector(".atelier-hero--eclipse").style.getPropertyValue("--eclipse-open-x"))<-16,null,{timeout:3500}).then(()=>true,()=>false), width+"px: Mond gibt die Sonne beim ersten Scroll frei");
+  await p.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
+  await hero.locator(".eclipse-toggle").click();
+  check(await p.locator(".atelier").getAttribute("data-universe-motion")==="off" && await moon.evaluate(e=>e.getAnimations().length===0), width+"px: Bewegung pausierbar");
+  await hero.getByRole("button",{name:"Bewegung fortsetzen"}).click();
+  check(await moon.evaluate(e=>e.getAnimations().length===1), width+"px: Bewegung fortsetzbar");
+  await p.evaluate(()=>scrollTo({top:document.querySelector("#faq").offsetTop,behavior:"instant"}));
+  check(await p.waitForFunction(()=>document.querySelector("#faq").style.getPropertyValue("--universe-stretch") && document.querySelector(".atelier").dataset.eclipseAway==="true",null,{timeout:3500}).then(()=>true,()=>false), width+"px: Die FAQ bewegt sich beim Scrollen, der ferne Einstieg pausiert");
+  for (const id of ["#bereitstellung","#monatlich","#faq"]) {
+    check(await p.locator(id).evaluate(e=>getComputedStyle(e).backgroundColor==="rgba(0, 0, 0, 0)"), width+"px: "+id+" bleibt Teil des Sternenhimmels");
+  }
   await life.close();
 }
 {
   const c=await browser.newContext({viewport:{width:390,height:720},reducedMotion:"reduce"});
   const p=await c.newPage();
   await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  check(await p.locator(".meteor-track:visible").count()===0 && await p.locator(".atelier-hero-art").evaluate(e=>e.getAnimations().length===0), "Bei reduzierter Bewegung bleiben Bild, Text und Aktionen statisch");
+  check(await p.locator(".eclipse-sun").isVisible() && await p.locator(".eclipse-moon").evaluate(e=>e.getAnimations().length===0) && !await p.locator(".eclipse-toggle").isVisible(), "Bei reduzierter Bewegung bleibt die Finsternis sichtbar und ruhig");
   await p.locator(".orbit-cue").click();
   check(new URL(p.url()).hash==="#websites", "Scroll-Hinweis führt zu den Angeboten");
   check(await p.locator(".plan-sigil").count()===3, "Drei Monatsangebote mit je eigenem Orbit-Symbol");
@@ -362,7 +370,7 @@ for (const width of [390,1440]) {
   check(await az(page) === 23, "reduzierte Bewegung: Drehung ohne Animation");
   await page.click('[data-motion="2"]');
   check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.locator(".motion-shade").first().evaluate((e) => getComputedStyle(e).transitionDuration) === "0s", "reduzierte Bewegung: Perspektivwechsel ohne Bewegung nutzbar");
-  check(await page.locator(".atelier-hero-art img").evaluate((e) => getComputedStyle(e).transform) === "none", "reduzierte Bewegung: Hero statisch");
+  check(await page.locator(".eclipse-moon").evaluate((e) => e.getAnimations().length === 0 && getComputedStyle(e).transform === "none"), "reduzierte Bewegung: Hero statisch");
   await rm.close();
 }
 
@@ -410,7 +418,7 @@ for (const width of [390,1440]) {
   await planButton.hover();
   check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#umfang-core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
   await page.evaluate(() => scrollTo({top:240,behavior:"instant"}));
-  check(await page.waitForFunction(() => Number(document.querySelector(".atelier-hero").style.getPropertyValue("--hero-scale")) > 1.07,null,{timeout:3000}).then(() => true, () => false), "Hero bewegt die Kamera schon vor dem ersten Kapitel");
+  check(await page.waitForFunction(() => Number(document.querySelector(".atelier-hero").style.getPropertyValue("--eclipse-zoom")) > 1.07,null,{timeout:3000}).then(() => true, () => false), "Hero bewegt die Kamera schon vor dem ersten Kapitel");
   check(await page.locator(".atelier-finale img").count() === 0, "Kein Sockel- oder B-Motiv im Abschluss");
   const center = async (target, ratio) => target.evaluate((el, y) => {
     document.activeElement?.blur();
