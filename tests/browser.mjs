@@ -370,7 +370,7 @@ for (const width of [320,390,1440]) {
   check(await az(page) === 23, "reduzierte Bewegung: Drehung ohne Animation");
   await page.click('[data-motion="2"]');
   check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.locator(".motion-shade").first().evaluate((e) => getComputedStyle(e).transitionDuration) === "0s", "reduzierte Bewegung: Perspektivwechsel ohne Bewegung nutzbar");
-  check(await page.locator(".atelier-hero-art img").evaluate((e) => getComputedStyle(e).transform) === "none", "reduzierte Bewegung: Hero statisch");
+  check(await page.locator(".eclipse-moon").evaluate((e) => e.getAnimations().length === 0 && getComputedStyle(e).transform === "none"), "reduzierte Bewegung: Hero statisch");
   await rm.close();
 }
 
@@ -418,7 +418,7 @@ for (const width of [320,390,1440]) {
   await planButton.hover();
   check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#umfang-core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
   await page.evaluate(() => scrollTo({top:240,behavior:"instant"}));
-  check(await page.waitForFunction(() => Number(document.querySelector(".atelier-hero").style.getPropertyValue("--hero-scale")) > 1.07,null,{timeout:3000}).then(() => true, () => false), "Hero bewegt die Kamera schon vor dem ersten Kapitel");
+  check(await page.waitForFunction(() => Number(document.querySelector(".atelier-hero").style.getPropertyValue("--eclipse-zoom")) > 1.07,null,{timeout:3000}).then(() => true, () => false), "Hero bewegt die Kamera schon vor dem ersten Kapitel");
   check(await page.locator(".atelier-finale img").count() === 0, "Kein Sockel- oder B-Motiv im Abschluss");
   const center = async (target, ratio) => target.evaluate((el, y) => {
     document.activeElement?.blur();

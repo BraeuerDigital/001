@@ -52,7 +52,7 @@
   const planButtons = planCandidates.every(({panel}) => panel) ? planCandidates.map(({link, key, panel}) => {
     const button = document.createElement("button");
     button.type = "button";
-    for (const attr of ["class", "data-plan", "aria-labelledby", "aria-describedby"]) {
+    for (const attr of ["class", "data-plan", "aria-labelledby"]) {
       button.setAttribute(attr, link.getAttribute(attr));
     }
     button.setAttribute("aria-controls", panel.id);

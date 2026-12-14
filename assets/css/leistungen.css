@@ -690,8 +690,8 @@ body:has(.atelier) .quick{display:none}
 }
 .atelier .plan-compare thead th{background:#3a2737;color:#ffcfb5}
 .atelier :is(.plan-more,.plan-compare,.choice,.faq) :focus-visible{outline-color:#ffc4a5}
-.atelier .plan-more :is(.btn,.btn.ghost){color:#ffe1ce;border-color:#b67d69;background:#2c1c2b}
-.atelier .plan-more .muted{color:var(--eclipse-soft)}
+.atelier .plan-more :is(.muted,.plan-more-head p,ul){color:var(--eclipse-soft)}
+.atelier .plan-more li::marker{color:var(--eclipse-metal)}
 .atelier .chapter .chapter-description,.atelier .chapter .o-for{color:var(--eclipse-soft)}
 
 .atelier-hero--eclipse{
