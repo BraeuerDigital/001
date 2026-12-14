@@ -181,22 +181,23 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(await page.locator("#dynamik-demo").isVisible() && await page.locator(".motion-controls").isVisible(), "Dynamik zeigt die bedienbare Sequenz auf der gemeinsamen Bühne");
   await page.locator('[data-motion="2"]').focus();
   await page.keyboard.press("Enter");
-  check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.getAttribute('[data-motion="2"]', "aria-pressed") === "true", "Projekt-Perspektive per Tastatur wählbar");
-  check((await page.textContent(".motion-status")).includes("Projekte"), "Perspektivwechsel wird angesagt");
+  check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.getAttribute('[data-motion="2"]', "aria-pressed") === "true", "Seitliche Perspektive per Tastatur wählbar");
+  check((await page.textContent(".motion-status")).includes("Perspektive"), "Perspektivwechsel wird angesagt");
   await page.click('[data-motion="3"]');
-  check(await page.getAttribute("#dynamik-demo", "data-step") === "3" && (await page.textContent(".motion-story span")) === "Material", "Material-Perspektive per Maus wählbar");
+  check(await page.getAttribute("#dynamik-demo", "data-step") === "3" && (await page.textContent(".motion-story span")) === "Kern", "Kern-Perspektive per Maus wählbar");
   await page.click('.offer-pick[data-offer="erlebnis-3d"]');
   check(await page.locator("#immersive-3d").isVisible() && !(await page.locator(".motion-controls").isVisible()), "Wechsel blendet vorherige Demo aus");
 
   // 3D: erst auf Klick laden
   check(await page.locator("#d3-stage canvas").count() === 0 && await page.locator(".d3-poster").isVisible(), "3D lädt nicht automatisch, Standbild sichtbar");
-  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /atelier-model\.js|studio-stuhl\.glb/.test(r.name)));
+  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /atelier-model\.js|orbit\.glb/.test(r.name)));
   check(!jsBefore, "3D-Skript wird vor dem Klick nicht geladen");
   await page.click(".d3-start");
   await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
   check(await page.locator("#d3-stage canvas").count() === 1, "3D-Szene (WebGL) nach Klick geladen");
-  const textures = await page.evaluate(() => performance.getEntriesByType("resource").filter(e => /\/stuhl-2-(holz\.jpg|leder\.jpg|schatten\.png)$/.test(e.name) && e.responseStatus === 200 && new URL(e.name).origin === location.origin).length);
-  check(textures === 3, "3D: Holz, Leder und Kontaktschatten werden unter der bestehenden CSP lokal geladen");
+  const asset = await page.evaluate(() => performance.getEntriesByType("resource").find((e) => new URL(e.name).pathname.endsWith("/kosmos/orbit.glb")));
+  check(asset?.responseStatus === 200 && new URL(asset.name).origin === new URL(BASE).origin, "3D: Orbit-Modell wird unter der bestehenden CSP lokal geladen");
+  check((await page.locator("#d3-stage canvas").getAttribute("aria-label")).includes("Lichtskulptur Orbit"), "Beschriftung des neuen Orbit-Modells");
   check(await az(page) === 0, "3D startet in der Grundansicht");
   await page.focus("#d3-stage canvas");
   await page.keyboard.press("ArrowRight");
@@ -221,7 +222,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await page.mouse.move(x, y);
   await page.mouse.down(); await page.mouse.move(x + box.width * .24, y, {steps: 8}); await page.mouse.up();
   const mouseTurn = await page.waitForFunction(() => Number(document.querySelector("#d3-stage").dataset.az) > 10, null, {timeout:8000}).then(() => true, () => false);
-  check(mouseTurn, `Maus: Ziehen dreht den Stuhl sichtbar (${await az(page)}°)`);
+  check(mouseTurn, `Maus: Ziehen dreht Orbit sichtbar (${await az(page)}°)`);
   await page.click('.d3-controls [data-act="out"]');
   check(await page.waitForFunction(() => Number(document.querySelector("#d3-stage").dataset.zoom) > 6.7).then(() => true, () => false), "Button verkleinert die Skulptur");
   check((await page.textContent(".d3-status")).includes("Ziehen zum Drehen"), "Bedienung wird als Live-Status angekündigt");
@@ -312,7 +313,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await page.click(".d3-start"); await page.waitForTimeout(1500);
   check(await page.locator(".d3-poster").isVisible() && await page.locator("#d3-stage canvas").count() === 0, "ohne WebGL: Standbild bleibt sichtbar");
   check((await page.textContent(".d3-status")).includes("nicht verfügbar") && await page.locator(".d3-start").isEnabled(), "ohne WebGL: klarer Hinweis statt leerer Fläche");
-  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Holzstuhl") && !(await page.locator(".d3-buttons").isVisible()), "ohne WebGL: beschreibendes Standbild ohne funktionslose Steuerung");
+  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Lichtskulptur Orbit") && !(await page.locator(".d3-buttons").isVisible()), "ohne WebGL: beschreibendes Standbild ohne funktionslose Steuerung");
   await page.locator(".faq-list summary").first().click();
   check(await page.locator(".faq-list details").first().evaluate((d) => d.open), "ohne WebGL: Rest der Seite bleibt bedienbar");
   check(errs.length === 0, `ohne WebGL keine Skriptfehler ${errs.join(" | ")}`);

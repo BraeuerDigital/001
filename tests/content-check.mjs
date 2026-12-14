@@ -96,9 +96,9 @@ const d3 = L.match(/<div class="stage-panel demo-panel"[^>]+>[\s\S]*?<\/div>\s*<
 check(d3.includes('id="immersive-3d"') && L.includes('<p class="d3-line">Immersive 3D') && L.includes('class="demo-badge">Demo'), "3D-Demo in der gemeinsamen Bühne, klar als Demo gekennzeichnet");
 check(L.includes('id="dynamik-demo"') && (L.match(/data-motion="[1-3]"/g) || []).length === 3, "Dynamik-Demo enthält drei interaktive Stationen in der Paketbühne");
 check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
-for (const n of ["studio", "studio-1080", "studio-mobil", "stuhl-foto", "stuhl-vorn", "stuhl-hinten", "stuhl-detail"]) check(existsSync(ROOT + "assets/img/signatur/" + n + ".webp"), "Neue Designstudie lokal: " + n);
-check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/signatur/studio-stuhl.glb"), "WebGL-Bundle und eigenes Möbelmodell werden lokal bereitgestellt");
-for (const texture of ["stuhl-2-holz.jpg", "stuhl-2-leder.jpg", "stuhl-2-schatten.png"]) check(existsSync(ROOT + "assets/img/signatur/" + texture), "WebGL-Textur lokal: " + texture);
+for (const n of ["horizont", "horizont-1080", "horizont-mobil", "ursprung", "orbit-vorn", "orbit-seite", "orbit-kern", "orbit-himmel"]) check(existsSync(ROOT + "assets/img/kosmos/" + n + ".webp"), "Orbit-Designstudie lokal: " + n);
+check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/kosmos/orbit.glb"), "WebGL-Bundle und Orbit-Modell werden lokal bereitgestellt");
+check(!/stuhl|möbelatelier|assets\/img\/signatur\//i.test(L) && !/studio-stuhl/.test(readFileSync(ROOT + "assets/js/atelier-model.js", "utf8")), "Keine alten Stuhlmotive oder Modellreferenzen mehr");
 check(!/assets\/img\/atelier\//.test(L) && !/Raumlinie Nº|Rauchglas|Kupferskulptur|Kupferguss/.test(L), "Keine der alten Skulptur- oder Sockelansichten ist eingebunden");
 check(/id="core"[\s\S]*?class="btn ghost" href="kontakt\.html\?paket=core/.test(L) && /class="atelier-actions"><a class="btn"/.test(L), "Anfrage-Schaltflächen nutzen die unveränderten Startseiten-Klassen");
 check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L), "keine externen Einbettungen");
