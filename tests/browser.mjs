@@ -346,6 +346,61 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await ctx2.close();
 }
 
+// Scroll-Erzählung: Browser behält Scroll-Steuerung; beide Leserichtungen funktionieren.
+{
+  console.log("== Scroll-Erzählung");
+  const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "no-preference" });
+  const page = await ctx.newPage();
+  const film = page.locator("[data-scroll-story]");
+  const cues = [["kapitel-kompakt","kompakt"], ["kapitel-praesenz","praesenz"], ["kapitel-dynamik","dynamik"], ["kapitel-3d","erlebnis-3d"]];
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  check(await film.getAttribute("data-scroll") === "active", "Scroll-Erzählung mit Bewegungspräferenz aktiv");
+  for (const [id, key] of [...cues, ...cues.slice(0, -1).reverse()]) {
+    const passed = await page.locator("#" + id).evaluate((step) => {
+      const top = step.getBoundingClientRect().top + scrollY + step.offsetHeight / 2 - innerHeight / 2;
+      scrollTo({top, behavior:"instant"});
+      return Math.abs(scrollY - top) < 3;
+    });
+    check(passed && await film.evaluate((node, key) => new Promise(resolve => {
+      const stop = performance.now() + 1600;
+      const test = () => node.dataset.chapter === key ? resolve(true) : performance.now() > stop ? resolve(false) : requestAnimationFrame(test);
+      test();
+    }), key), "Scroll synchronisiert in beide Richtungen: " + key);
+  }
+  await page.locator("#kapitel-dynamik").evaluate(step => {
+    const p = step.getBoundingClientRect().top + scrollY + step.offsetHeight * .74;
+    scrollTo({top:p - innerHeight * .55,behavior:"instant"});
+  });
+  const clip = ".story-shot-motion img:nth-child(3)";
+  check(await page.waitForFunction(s => Number(getComputedStyle(document.querySelector(s)).opacity) > .6, clip, {timeout:3000}).then(() => true, () => false), "Scroll durch Dynamik blendet die Materialansicht tatsächlich ein");
+  check(await page.locator("#d3-stage canvas").count() === 0, "Scroll allein startet kein WebGL-Modell");
+  await page.locator("#kapitel-3d .story-link").click();
+  check(await page.locator(".d3-start").isVisible() && await page.getAttribute("#offer-preview","data-current") === "erlebnis-3d", "3D-Kapitel öffnet echte Demo auf Wunsch");
+  await ctx.close();
+
+  for (const [name, options] of [["reduzierte Bewegung", { reducedMotion:"reduce" }], ["ohne JavaScript", {javaScriptEnabled:false}]]) {
+    const still = await browser.newContext({viewport:VIEWPORTS.desktop,...options});
+    const p = await still.newPage();
+    await p.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+    check(await p.locator("[data-scroll-story]").getAttribute("data-scroll") === null, name + ": keine Scroll-Pflicht");
+    check(await p.locator(".story-inline:visible").count() === 4 && await p.locator(".story-step:visible").count() === 4, name + ": alle Kapitel und Bilder normal erreichbar");
+    await still.close();
+  }
+
+  const mobile = await browser.newContext({viewport:VIEWPORTS.mobil,hasTouch:true,isMobile:true});
+  const m = await mobile.newPage();
+  await m.goto(BASE + "/leistungen.html#websites", { waitUntil: "networkidle" });
+  check(await m.locator(".story-inline:visible").count() === 4 && !(await m.locator(".story-stage").isVisible()), "Mobil: vier Bilder im Lesefluss statt fixierter Bühne");
+  await m.locator("#kapitel-dynamik").evaluate(step => {
+    const p = step.getBoundingClientRect().top + scrollY;
+    scrollTo({top:p+step.offsetHeight * .23,behavior:"instant"});
+  });
+  const picture = ".story-inline-motion img:nth-child(3)";
+  check(await m.waitForFunction(s => Number(getComputedStyle(document.querySelector(s)).opacity) > .6, picture, {timeout:3000}).then(() => true, () => false), "Mobil: Dynamik reagiert sichtbar auf Scrollen");
+  check(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobil: kein horizontaler Überlauf in der Erzählung");
+  await mobile.close();
+}
+
 await browser.close();
 console.log(`\nErgebnis: ${pass} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

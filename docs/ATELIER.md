@@ -37,3 +37,9 @@ Der Runtime-Code lädt nur Dateien aus derselben Domain. Es ist kein neuer Diens
 ## Abnahme
 
 `node tests/content-check.mjs`, HTML-Validierung, Container- und HTTP-Checks, Playwright auf drei Viewports, Lighthouse mobil und Desktop im bestehenden Workflow. Die Playwright-Tests prüfen die veränderten Demos anhand ihrer neuen Funktionen statt anhand der ausgemusterten Leuchte. Physische Geräte und Produktionsdeployment separat prüfen, bevor eine Live-Verifizierung behauptet wird.
+
+## Scroll-Dramaturgie
+
+Die Website-Erstellung beginnt mit vier zusammenhängenden Bildern: Kompakt zeigt einen durchgehenden Onepager, Präsenz mehrere verknüpfte Seiten, Dynamik wechselt beim Scrollen von Studio über Projekte zu Material, und Immersive 3D führt zum echten Modell. Auf breiten und ausreichend hohen Fenstern bleibt das Bildfeld beim Lesen kurz stehen; Kapitelnr. und Fortschritt folgen normaler Seitennavigation in beide Richtungen. Mobil stehen Text und Bild direkt untereinander. Die Leistungsdetails sind ohne Umweg über den Sprunglink erreichbar.
+
+Die Story übernimmt weder Scrollposition noch Fokus. Ohne JavaScript oder bei reduzierter Bewegung bleiben Kapitel und Standbilder im regulären Lesefluss. Die echte 3D-Demo wird weiterhin nur auf Anforderung geladen. Die Tests prüfen die Vor- und Rückwärtsbewegung, den Materialwechsel auf Desktop und Mobilgeräten, den 3D-Übergang und beide statischen Varianten.
