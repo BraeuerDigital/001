@@ -854,3 +854,119 @@ body:has(.atelier) .quick{display:none}
   .orbit-cue{font-size:.57rem;letter-spacing:.085em}
   .eclipse-toggle{font-size:.61rem}
 }
+
+/* Flugbahn — one route, changing atmospheres, real native scroll. */
+.atelier {position:relative;isolation:isolate}
+.flight-route {position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.flight-map {position:absolute;inset:0;display:block;width:100%;height:100%;fill:none}
+.flight-track {stroke:#e7a48952;stroke-width:1;stroke-dasharray:2 6}
+.flight-stations {fill:#1e1522;stroke:#e5a487a6;stroke-width:1}
+.flight-map--lit {clip-path:inset(0 0 var(--flight-mask,100%) 0)}
+.flight-halo {stroke:#d5855c38;stroke-width:5}
+.flight-trail {stroke:#e5a07cb5;stroke-width:1.35}
+.flight-probe {
+  display:block;position:absolute;inset:0 auto auto 0;
+  width:7px;height:7px;margin:-3.5px;border-radius:50%;
+  background:#ffe5cf;box-shadow:0 0 0 4px #d1836054,0 0 17px 4px #f29e73b5;
+  transform:translate3d(var(--flight-x,0px),var(--flight-y,0px),0);
+  opacity:var(--flight-probe,0);
+}
+.atelier:not([data-flight-ready]) .flight-route {display:none}
+.atelier .atelier-hero,
+.atelier .orbit-story,
+.atelier .choice,
+.atelier .plans-sec,
+.atelier .faq,
+.atelier .atelier-finale {z-index:1}
+.atelier .atelier-hero--eclipse::after {
+  content:"";position:absolute;inset:auto 0 0;z-index:1;height:clamp(72px,13vh,166px);pointer-events:none;
+  background:linear-gradient(180deg,transparent,#0f0b14 96%);
+}
+.atelier .orbit-story {
+  background-image:radial-gradient(ellipse at 75% 4%,#7d3f493e,transparent 30%),
+    radial-gradient(ellipse at 5% 31%,#84426534,transparent 36%),
+    radial-gradient(ellipse at 93% 61%,#69385e47,transparent 37%),
+    radial-gradient(ellipse at 14% 94%,#452d6b43,transparent 47%);
+}
+.chapter {--stop-rim:#d69b78;--stop-light:#c2715244;--stop-air:#57374629}
+#praesenz {--stop-rim:#dba3c4;--stop-light:#ae55794d;--stop-air:#6133533b}
+#dynamik {--stop-rim:#edb095;--stop-light:#da674552;--stop-air:#763d3f3f}
+#erlebnis-3d {--stop-rim:#c8aedc;--stop-light:#8b6bc451;--stop-air:#4839764a}
+.atelier .chapter .visual-surface {
+  border-color:var(--stop-rim);
+  box-shadow:0 19px 52px #090811a6,0 0 32px var(--stop-light);
+}
+.chapter .chapter-media {
+  position:relative;isolation:isolate;
+}
+.chapter .chapter-media::before {
+  content:"";position:absolute;inset:-12% -3% 6%;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 46%,var(--stop-light),var(--stop-air) 43%,transparent 72%);
+}
+.chapter .chapter-media figcaption {
+  align-items:center;min-height:44px;
+}
+.chapter .chapter-media figcaption span {
+  display:inline-flex;align-items:center;gap:.45rem;color:var(--stop-rim);
+}
+.chapter .chapter-media figcaption span::before {
+  content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--stop-rim);
+  box-shadow:0 0 11px 1px var(--stop-rim);
+}
+.atelier .chapter-nav ul {
+  border:1px solid #9a6b63;border-radius:clamp(.65rem,1.1vw,1.5rem);padding:0 .45rem;
+  background:linear-gradient(135deg,#402738b3,#1b1524bf);
+}
+.atelier .chapter-nav a {border-radius:.5rem;padding-inline:.5rem}
+.atelier .chapter-nav a[aria-current] {box-shadow:inset 0 -2px #e4a181}
+.atelier .choice {
+  background-image:radial-gradient(ellipse at 78% 39%,#75539255,transparent 53%);
+}
+.atelier .choice .fork-path {
+  position:relative;padding-inline:clamp(.95rem,2.4vw,2rem);border-radius:.8rem;margin-block:.6rem;
+  border:1px solid #a87d9d;background:linear-gradient(122deg,#37283de6,#1a1628dc);
+}
+.atelier .choice .fork-path::after {
+  content:"";position:absolute;inset:0 auto 0 0;width:2px;pointer-events:none;
+  background:linear-gradient(transparent,#f1b6a1 48%,transparent);
+}
+.atelier .plans-sec {
+  background-image:radial-gradient(ellipse at 54% 17%,#91564f69,transparent 48%),radial-gradient(ellipse at 13% 74%,#6536684a,transparent 45%);
+}
+.atelier .faq {
+  background-image:radial-gradient(ellipse at 28% 42%,#63304f62,transparent 47%),radial-gradient(ellipse at 92% 70%,#2c395a52,transparent 47%);
+}
+.atelier .faq .q {background:#17122397;padding-inline:.7rem}
+.atelier .faq .q[open]{background:#352235b8}
+.atelier .atelier-finale {
+  background-image:radial-gradient(ellipse at 78% 61%,#783f4f85,transparent 59%),linear-gradient(180deg,transparent,#0c0a13 93%);
+}
+.finale-orbit .finale-core,.finale-orbit .finale-rim {
+  position:absolute;display:block;left:50%;top:50%;width:32%;aspect-ratio:1;border-radius:50%;
+  transform:translate(-50%,-50%);pointer-events:none;
+}
+.finale-orbit .finale-core {
+  background:radial-gradient(circle,#fff7e2,#ffcc9e 12%,#f39165 34%,#9f4b51 49%,transparent 70%);
+  box-shadow:0 0 76px #e68d5940;
+}
+.finale-orbit .finale-rim {
+  width:42%;border:1px solid #f3bb9997;
+  box-shadow:0 0 21px #e99b7580,inset 0 0 30px #f3a17a4f;
+  transform:translate(-50%,-50%) scale(var(--flight-ring,1));
+}
+@media(min-width:761px){
+  .atelier .chapter-media {transform:translateY(var(--flight-visual,0px))}
+  .atelier .chapter:focus-within .chapter-media {transform:none}
+}
+@media(max-width:760px){
+  .flight-track {stroke:#efb4976e}
+  .flight-trail{stroke:#f3b49cb7}
+  .flight-probe{width:5px;height:5px;margin:-2.5px;box-shadow:0 0 0 2px #d1836054,0 0 12px 3px #f29e73a5}
+  .chapter .chapter-media::before{inset:-13% -4% 5%}
+  .chapter .chapter-media figcaption{min-height:40px}
+}
+.atelier[data-universe-motion="off"] :is(.flight-map--lit,.flight-probe){display:none}
+.atelier[data-universe-motion="off"] .chapter-media {transform:none}
+@media(prefers-reduced-motion:reduce){
+  .flight-map--lit,.flight-probe{display:none}
+}

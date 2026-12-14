@@ -26,3 +26,7 @@ python scripts/kosmos/posters.py /tmp/bd-kosmos
 ```
 
 Die Poster benötigen NumPy, Pillow und SciPy. Das GLB speichert die Obsidian- und Kupferzeichnung direkt als Scheitelpunktfarben. Dadurch sind keine zusätzlichen Texturen oder Änderungen der Content Security Policy notwendig. Dieselbe Geometrie liegt den Standbildern zugrunde. WebP-Bilder, Modell und Viewer-Bundle werden vom gleichen Host ausgeliefert.
+
+## Flugbahn
+
+Eine Kupferspur verbindet neun tatsächliche Positionen vom Angebotseinstieg bis zum Kontakt. Der Leuchtpunkt und die gezeichnete Spur folgen der nativen Scrollposition vorwärts und rückwärts. Bei Layoutänderungen, etwa geöffneten Monatsdetails oder FAQ, werden die Koordinaten neu gemessen. Auf kleinen Bildschirmen wird die Spur am Rand gezeichnet, getrennt von Text und Aktionen. Bei Bewegungsreduktion oder Pause bleibt nur die statische Spur. Die Vorschauen verwenden eigene Lichttöne; die Kontaktsektion schließt visuell mit einer neu gezeichneten Glut ab.

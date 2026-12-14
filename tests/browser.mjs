@@ -186,6 +186,34 @@ for (const width of [320,390,1440]) {
   await c.close();
 }
 
+// The route crosses the whole page and follows both scroll directions.
+for (const width of [390,1440]) {
+  const ctx=await browser.newContext({viewport:{width,height:820}});
+  const p=await ctx.newPage();
+  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
+  await p.locator('[data-flight-ready="true"]').waitFor();
+  const route=p.locator(".flight-route");
+  const count=await route.locator(".flight-stations circle").count();
+  check(count===9, width+"px: Kupferbahn verbindet neun Stationen bis zum Kontakt");
+  const center=async id=>p.evaluate(id=>scrollTo({top:document.querySelector(id).getBoundingClientRect().top+scrollY-220,behavior:"instant"}),id);
+  const marker=async()=>route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-y")));
+  await center("#kompakt");
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector(".flight-probe")).opacity==="1");
+  const first=await marker();
+  await center("#faq");
+  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))>a+500,first);
+  const last=await marker();
+  await center("#dynamik");
+  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))<a-500,last);
+  check(last>await marker() && await marker()>first,width+"px: Flugpunkt folgt nativem Scrollen vorwärts und rückwärts");
+  if (width===390) {
+    check(await route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-x"))<18),"Mobil: Kupferfaden bleibt außerhalb des Texts");
+    await p.emulateMedia({reducedMotion:"reduce"});
+    check(!await route.locator(".flight-map--lit").isVisible() && !await route.locator(".flight-probe").isVisible(),"Reduzierte Bewegung: nur die statische Flugbahn bleibt sichtbar");
+  }
+  await ctx.close();
+}
+
 // Leistungsseite: Angebotswahl, Details, Dynamik-Demo, 3D-Demo (Maus, Touch, Tastatur, ohne WebGL), alte Sprungmarken, Kontaktübergabe
 {
   console.log("== Leistungsseite");
