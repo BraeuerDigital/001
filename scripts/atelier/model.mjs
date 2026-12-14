@@ -9,7 +9,7 @@ export async function mountScene(host, stage, fail) {
   const context = canvas.getContext("webgl2", { antialias:true, alpha:false, powerPreference:"low-power" });
   if (!context) throw Error("WebGL 2 unavailable");
   canvas.tabIndex = 0;
-  canvas.setAttribute("aria-label", "Kupferskulptur. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen, Null setzt zurück.");
+  canvas.setAttribute("aria-label", "Holzstuhl. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen, Null setzt zurück.");
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -78,7 +78,7 @@ export async function mountScene(host, stage, fail) {
     env.dispose();renderer.dispose();canvas.remove();
   }
   try {
-    const model = await new GLTFLoader().loadAsync(new URL("../img/atelier/raumlinie.glb",import.meta.url).href);
+    const model = await new GLTFLoader().loadAsync(new URL("../img/signatur/studio-stuhl.glb",import.meta.url).href);
     turn.add(model.scene);
     host.append(canvas);
     observer = new ResizeObserver(redraw);

@@ -78,11 +78,16 @@
     }
   };
   addEventListener("hashchange", followHash);
-  all(".o-link").forEach((a) => a.addEventListener("click", (event) => {
-    if (a.hash && a.hash === location.hash) {
+  all(".o-link, .story-link").forEach((a) => a.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !a.hash) return;
+    if (a.hash === location.hash) {
       event.preventDefault();
       followHash();
+      return;
     }
+    // Reveal the chosen panel before native fragment navigation tries to scroll to it.
+    if (a.hash === "#immersive-3d") select("erlebnis-3d", false);
+    if (a.hash === "#dynamik-demo") select("dynamik", false);
   }));
   page.classList.add("ready");
   followHash();
@@ -109,7 +114,7 @@
         start.disabled = true;
         status.textContent = "3D-Szene wird geladen …";
         try {
-          const { mountScene } = await import("./atelier-model.js?v=1");
+          const { mountScene } = await import("./atelier-model.js?v=signatur-1");
           viewer = await mountScene(host, stage, fallback);
           stage.classList.add("is-live");
           start.hidden = true;
@@ -123,18 +128,121 @@
     }
   }
   const hero = $(".atelier-hero");
-  if (hero && "IntersectionObserver" in window) {
-    let visible = false, frame = 0;
-    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { rootMargin:"80px" }).observe(hero);
-    const drift = () => {
-      if (!visible || frame || reduce.matches || innerWidth <= 720) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const y = Math.max(0, Math.min(20, -hero.getBoundingClientRect().top * .045));
-        hero.style.setProperty("--camera-drift", y + "px");
-      });
+  if (hero) {
+    let visible = true, frame = 0;
+    const clamp = (x) => Math.min(1, Math.max(0, x));
+    const paint = () => {
+      frame = 0;
+      const rect = hero.getBoundingClientRect();
+      const p = reduce.matches ? 0 : clamp(-rect.top / Math.max(1, rect.height * .77));
+      const mobile = innerWidth <= 720;
+      hero.style.setProperty("--hero-scale", (1.02 + p * (mobile ? .11 : .26)).toFixed(3));
+      hero.style.setProperty("--hero-y", Math.round(p * (mobile ? 18 : 32)) + "px");
+      hero.style.setProperty("--hero-copy-offset", Math.round(-p * (mobile ? 8 : 24)) + "px");
+      hero.style.setProperty("--key-light-x", Math.round(-68 + p * 130) + "%");
     };
-    addEventListener("scroll", drift, { passive:true });
-    reduce.addEventListener("change", () => { if (reduce.matches) hero.style.removeProperty("--camera-drift"); });
+    const queue = () => { if (visible && !frame && !reduce.matches) frame = requestAnimationFrame(paint); };
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) queue(); }, { rootMargin:"80px" }).observe(hero);
+    }
+    addEventListener("scroll", queue, { passive:true });
+    addEventListener("resize", queue, { passive:true });
+    reduce.addEventListener("change", () => { if (frame) cancelAnimationFrame(frame); paint(); });
+    queue();
   }
+})();
+
+/* The scroll story never changes scroll position or controls the separately selectable demos. */
+(() => {
+  const film = document.querySelector("[data-scroll-story]");
+  if (!film) return;
+  const stage = film.querySelector(".story-stage");
+  const inline = [...film.querySelectorAll(".story-inline")];
+  const shots = [...film.querySelectorAll(".story-shot")];
+  const steps = [...film.querySelectorAll(".story-step")];
+  const label = film.querySelector(".story-frame-number");
+  if (!stage || steps.length !== 4 || shots.length !== steps.length || inline.length !== steps.length || !label) return;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const wide = matchMedia("(min-width: 981px) and (min-height: 680px)");
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const ease = (x) => {const t = clamp(x); return t * t * (3 - 2 * t);};
+  let frame = 0, near = true, active = -1;
+  function paint() {
+    frame = 0;
+    if (reduced.matches || !near) return;
+    const rects = steps.map((step) => step.getBoundingClientRect());
+    const height = document.documentElement.clientHeight;
+    const pace = height * (wide.matches ? .55 : .65);
+    const stops = rects.map((rect) => rect.top + rect.height * .44);
+    const edges = [stops[0] - rects[0].height / 2, stops[3] + rects[3].height / 2];
+    let chapter = 0;
+    for (let i = 1; i < stops.length; i++) {
+      if (pace >= (stops[i - 1] + stops[i]) / 2) chapter = i;
+    }
+    const progress = clamp((pace - edges[0]) / (edges[1] - edges[0]));
+    film.style.setProperty("--film-progress", progress.toFixed(3));
+    if (chapter !== active) {
+      active = chapter;
+      film.dataset.chapter = steps[chapter].dataset.stepName;
+      label.textContent = "0" + (chapter + 1) + " / 04";
+    }
+    rects.forEach((rect, i) => {
+      const cursor = clamp((height * .87 - rect.top) / (rect.height + height * .38));
+      const position = clamp((pace - rect.top) / Math.max(1, rect.height));
+      const enter = i === 0 ? 1 : (pace - (stops[i - 1] * .64 + stops[i] * .36)) / Math.max(1, (stops[i] - stops[i - 1]) * .32);
+      const photo = shots[i].firstElementChild;
+      // An unloaded layer must never cover the prior shot.
+      const loaded = photo.complete && photo.naturalWidth > 0;
+      if (wide.matches) {
+        shots[i].style.opacity = i === 0 ? "1" : String(loaded ? ease(enter) : 0);
+        shots[i].style.setProperty("--shot-y", ((.5 - position) * 24).toFixed(1) + "px");
+        shots[i].style.setProperty("--shot-zoom", (1.045 + position * .065).toFixed(3));
+      } else {
+        steps[i].style.setProperty("--inline-y", ((.5 - cursor) * 16).toFixed(1) + "px");
+      }
+      if (i === 0 && wide.matches) shots[i].style.setProperty("--ink-line", (.28 + position * .72).toFixed(3));
+      if (i === 1 && wide.matches) shots[i].style.setProperty("--nav-y", ((.5 - position) * 22).toFixed(1) + "px");
+      if (i === 2) {
+        const act = wide.matches ? position : cursor;
+        const motion = wide.matches ? shots[i] : steps[i];
+        const projects = ease((act - .30) / .16);
+        const material = ease((act - .57) / .19);
+        motion.style.setProperty("--story-projects", projects.toFixed(3));
+        motion.style.setProperty("--story-material", material.toFixed(3));
+        motion.style.setProperty("--project-high", (projects * 128).toFixed(1) + "%");
+        motion.style.setProperty("--project-low", (projects * 128 - 18).toFixed(1) + "%");
+        motion.style.setProperty("--material-high", (material * 128).toFixed(1) + "%");
+        motion.style.setProperty("--material-low", (material * 128 - 18).toFixed(1) + "%");
+      }
+      if (i === 3 && wide.matches) shots[i].style.setProperty("--scan-x", (-100 + position * 200).toFixed(1) + "%");
+    });
+  }
+  function queue() {
+    if (!frame && near && !reduced.matches) frame = requestAnimationFrame(paint);
+  }
+  function setup() {
+    const sticky = wide.matches && !reduced.matches;
+    stage.hidden = !sticky;
+    inline.forEach((figure) => { figure.hidden = sticky; });
+    if (reduced.matches) {
+      film.removeAttribute("data-scroll");
+      film.removeAttribute("data-chapter");
+      active = -1;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      return;
+    }
+    film.dataset.scroll = "active";
+    queue();
+  }
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => { near = entry.isIntersecting; if (near) queue(); }, { rootMargin: "200px" }).observe(film);
+  }
+  if ("ResizeObserver" in window) new ResizeObserver(queue).observe(film);
+  film.addEventListener("load", queue, true);
+  addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", queue, { passive: true });
+  reduced.addEventListener("change", setup);
+  wide.addEventListener("change", setup);
+  setup();
 })();

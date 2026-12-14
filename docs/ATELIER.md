@@ -1,39 +1,24 @@
-# Bräuer.Digital: Raum für Wirkung
+# Bräuer.Digital Leistungsseite
 
-## Was sich ändert
+## Gestaltung
 
-Eine Leistungsseite, nicht vier Landingpages: „Kompakt“, „Präsenz“, „Dynamik“, „3D-Erlebnis“ wechseln dieselbe Bühne. Website-Angebote bleiben individuell kalkuliert. Core (27 €), Service (73 €), Focus (137 €) sowie die eigene Bereitstellung mit Quellcode bleiben unverändert. FAQ, rechtliche Angaben, Kontaktparameter und ältere Anker werden erhalten.
+Der Einstieg ist eine neue fotografische Studioszene: dunkler Stein, ein real wirkender Arbeitsplatz und seitliches Fensterlicht. Typografie, Kupferakzente und die abgerundeten Glow-Buttons stammen aus dem bestehenden Startseiten-Design. Innerhalb der Scroll-Strecke wächst ein Beispiel für ein fiktives Möbelatelier von einem Onepager über einen Mehrseiten-Auftritt bis zur geführten Detailansicht und einem drehbaren Möbelmodell. Der Abschluss besteht aus Typografie und einer Anfrage, ohne Sockel oder Logo-Motiv.
 
-## Bild und Bewegung
+Die Leistungsseite trennt einmalige Website-Erstellung von Hosting und Betreuung. Die Links zu Preisen, Angebote und Kontakt sind unverändert. Das prägende Werkzeug ist ein Studio-Lichtzug, der Kamera, Szenenwechsel und die Entdeckung des Kupferdetails verbindet.
 
-- **Raumlinie Nº 01:** zwei prozedural modellierte, unterschiedlich gedrehte Kupferbahnen. Geriffeltes Glas mit modellierten Profilen und physischer Wandstärke. Hero-Render aus Blender/Cycles; eine kurze, scrollabhängige Kameraverschiebung setzt erst beim Scrollen ein.
-- **Kompakt:** gefrästes Notebook, Quelltextur einer fiktiven Website als zusammenhängende, dreidimensional gebogene Bahn. **Präsenz:** dieselbe Musteridee als Website mit eigenständigen Seitenansichten, ergänzt um eine konkrete Mobilansicht. Die Musterwebsite ist ausdrücklich kein Kundenprojekt.
-- **Dynamik:** drei gerenderte Bühnenbilder wechseln per Auswahl mit einem Maskenübergang und einer separaten Typografiebewegung. Keine automatisch wiederholte Sequenz.
-- **3D-Erlebnis:** echtes GLB derselben Szene wie im Standbild, Drehung/Zoom erst nach explizitem Start. Laptop-, Monitor- und Hero-Kompositionen sind Renderings, keine benutzerbedienbaren Modelle. Kein WebGL, fehlgeschlagener Download und verlorener Kontext bleiben bei einem Standbild mit Beschreibung. Auf Mobilgeräten ist vertikales Scrollen über der Bühne möglich. Die selbst bediente Ansicht braucht keinen Dauer-Renderloop.
-- **Abschluss:** Kupfer-Extrusion aus der bestehenden Originalkontur im Wasserzeichen, einschließlich des getrennten Sterns.
-- Bildinhalte stammen aus dem eigenen Repository bzw. den eigenen Blender-Szenen; keine übernommenen Marken, Assets, Texte oder Animationen von Referenzprojekten. Schrift Cormorant Garamond unter SIL OFL, gesetzte Fonts vor Ort. Three.js unter MIT, als separates, lokal geladenes Bundle.
+## Bewegung und Bedienbarkeit
 
-## Reproduktion
+- Das Hero-Bild reagiert schon bei den ersten Scrollbewegungen. Auf breiten Viewports bleibt während der vier Kapitel eine Bildfläche stehen; Fortschritt und Szenen sind vorwärts und rückwärts an die Scrollposition gebunden.
+- Mobil erscheinen Text und Bilder direkt untereinander. Die dynamische Sequenz behält ihren Perspektivwechsel, ohne den Scroll einzufangen. Ohne JavaScript oder bei reduzierter Bewegung bleiben Inhalte und Bilder im Lesefluss.
+- Die 3D-Demo bleibt freiwillig. Erst nach Klick werden das lokale Three.js-Bundle und das WebGL-Modell geladen. Drehen und Zoomen funktionieren mit Maus, Touch und Tastatur; ohne WebGL bleibt die gerenderte Stuhlansicht sichtbar.
 
-Die Skripte in `scripts/atelier` sind Offline-Autorenwerkzeuge und kein Teil der Auslieferung. Für die Texturen werden Python (Pillow, NumPy, Matplotlib) und die Systemschrift Cormorant Garamond verwendet. Danach rendert Blender (4.3 getestet). Renderdateien bleiben in `/tmp/bd-atelier`. Die Voransicht in WebP wird mit FFmpeg enkodiert.
+## Technik
 
-```sh
-python scripts/atelier/textures.py
-blender -b -P scripts/atelier/render.py -- hero kompakt praesenz erlebnis mark dynamik1 dynamik2 dynamik3
-for scene in hero kompakt praesenz erlebnis mark dynamik1 dynamik2 dynamik3; do
-  ffmpeg -i "/tmp/bd-atelier/$scene.png" -vf hqdn3d=2.1:2.4:0:0 -c:v libwebp -quality 83 "assets/img/atelier/$scene.webp"
-done
-ffmpeg -i assets/img/atelier/hero.webp -vf scale=720:-1 -c:v libwebp -quality 81 assets/img/atelier/hero-720.webp
+Die WebP-Bilder unter assets/img/signatur werden lokal ausgeliefert. Das Möbelmodell und die drei ergänzenden Ansichten werden aus dem gleichen Blender-Modell erzeugt:
+
+```bash
+blender -b -t 5 -P scripts/signatur/studio-stuhl.py -- /tmp/bd-signatur
 (cd scripts/atelier && npm install && ./node_modules/.bin/esbuild model.mjs --bundle --format=esm --minify --outfile=../../assets/js/atelier-model.js)
-sed -i -E 's/[[:blank:]]+$//;s/^ +([^ ]*)/\1/' assets/js/atelier-model.js
 ```
 
-Das GLB ist vor dem Upload mit glTF Transform 4.5.1 geschweißt, vereinfacht (0,27; Fehlergrenze 0,0011) und quantisiert (14-Bit Position, 10-Bit Normalen). So lädt das Modell erst auf Klick mit rund 279 KB.
-
-Die beiden wichtigsten Bilder (Aufmacher und Kompakt) wurden mit 78 Samples gerendert; im großen Aufmacher bleibt eine statische Fassung für reduzierte Bewegung.
-
-Der Runtime-Code lädt nur Dateien aus derselben Domain. Es ist kein neuer Dienst, keine Lockerung der CSP und kein Build-Schritt beim Deployment erforderlich. Die Versionsdatei `scripts/atelier/package.json` dokumentiert die Versionen für eine lokale Neubündelung.
-
-## Abnahme
-
-`node tests/content-check.mjs`, HTML-Validierung, Container- und HTTP-Checks, Playwright auf drei Viewports, Lighthouse mobil und Desktop im bestehenden Workflow. Die Playwright-Tests prüfen die veränderten Demos anhand ihrer neuen Funktionen statt anhand der ausgemusterten Leuchte. Physische Geräte und Produktionsdeployment separat prüfen, bevor eine Live-Verifizierung behauptet wird.
+Der Browser benötigt keine externen Bilder, Skripte oder Dienste. Die Tests verifizieren Inhalte, Preise, CTA-Gestaltung, Tastatur, 3D-Fallback und Scroll-Bewegung auf Desktop und Mobilgeräten.
