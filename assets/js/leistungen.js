@@ -79,10 +79,15 @@
   };
   addEventListener("hashchange", followHash);
   all(".o-link, .story-link").forEach((a) => a.addEventListener("click", (event) => {
-    if (a.hash && a.hash === location.hash) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !a.hash) return;
+    if (a.hash === location.hash) {
       event.preventDefault();
       followHash();
+      return;
     }
+    // Reveal the chosen panel before native fragment navigation tries to scroll to it.
+    if (a.hash === "#immersive-3d") select("erlebnis-3d", false);
+    if (a.hash === "#dynamik-demo") select("dynamik", false);
   }));
   page.classList.add("ready");
   followHash();
@@ -143,10 +148,12 @@
 (() => {
   const film = document.querySelector("[data-scroll-story]");
   if (!film) return;
+  const stage = film.querySelector(".story-stage");
+  const inline = [...film.querySelectorAll(".story-inline")];
   const shots = [...film.querySelectorAll(".story-shot")];
   const steps = [...film.querySelectorAll(".story-step")];
   const label = film.querySelector(".story-frame-number");
-  if (steps.length !== 4 || shots.length !== steps.length || !label) return;
+  if (!stage || steps.length !== 4 || shots.length !== steps.length || inline.length !== steps.length || !label) return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const wide = matchMedia("(min-width: 981px) and (min-height: 680px)");
   const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -198,6 +205,9 @@
     if (!frame && near && !reduced.matches) frame = requestAnimationFrame(paint);
   }
   function setup() {
+    const sticky = wide.matches && !reduced.matches;
+    stage.hidden = !sticky;
+    inline.forEach((figure) => { figure.hidden = sticky; });
     if (reduced.matches) {
       film.removeAttribute("data-scroll");
       film.removeAttribute("data-chapter");
@@ -217,6 +227,6 @@
   addEventListener("scroll", queue, { passive: true });
   addEventListener("resize", queue, { passive: true });
   reduced.addEventListener("change", setup);
-  wide.addEventListener("change", queue);
+  wide.addEventListener("change", setup);
   setup();
 })();

@@ -355,6 +355,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   const cues = [["kapitel-kompakt","kompakt"], ["kapitel-praesenz","praesenz"], ["kapitel-dynamik","dynamik"], ["kapitel-3d","erlebnis-3d"]];
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
   check(await film.getAttribute("data-scroll") === "active", "Scroll-Erzählung mit Bewegungspräferenz aktiv");
+  check(await page.locator(".story-stage:not([hidden])").count() === 1 && await page.locator(".story-inline[hidden]").count() === 4, "Desktop: nur die verwendete Bildfassung wird angezeigt");
   for (const [id, key] of [...cues, ...cues.slice(0, -1).reverse()]) {
     const passed = await page.locator("#" + id).evaluate((step) => {
       const top = step.getBoundingClientRect().top + scrollY + step.offsetHeight / 2 - innerHeight / 2;
@@ -375,7 +376,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(await page.waitForFunction(s => Number(getComputedStyle(document.querySelector(s)).opacity) > .6, clip, {timeout:3000}).then(() => true, () => false), "Scroll durch Dynamik blendet die Materialansicht tatsächlich ein");
   check(await page.locator("#d3-stage canvas").count() === 0, "Scroll allein startet kein WebGL-Modell");
   await page.locator("#kapitel-3d .story-link").click();
-  check(await page.locator(".d3-start").isVisible() && await page.getAttribute("#offer-preview","data-current") === "erlebnis-3d", "3D-Kapitel öffnet echte Demo auf Wunsch");
+  const reached3D = await page.waitForFunction(() => location.hash === "#immersive-3d" && document.querySelector("#offer-preview").dataset.current === "erlebnis-3d" && !document.querySelector(".d3-start").closest("[hidden]"), null, {timeout:3000}).then(() => true, () => false);
+  check(reached3D && await page.locator(".d3-start").isVisible(), "3D-Kapitel öffnet echte Demo auf Wunsch");
   await ctx.close();
 
   for (const [name, options] of [["reduzierte Bewegung", { reducedMotion:"reduce" }], ["ohne JavaScript", {javaScriptEnabled:false}]]) {
@@ -390,7 +392,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   const mobile = await browser.newContext({viewport:VIEWPORTS.mobil,hasTouch:true,isMobile:true});
   const m = await mobile.newPage();
   await m.goto(BASE + "/leistungen.html#websites", { waitUntil: "networkidle" });
-  check(await m.locator(".story-inline:visible").count() === 4 && !(await m.locator(".story-stage").isVisible()), "Mobil: vier Bilder im Lesefluss statt fixierter Bühne");
+  check(await m.locator(".story-inline:visible").count() === 4 && await m.locator(".story-stage[hidden]").count() === 1, "Mobil: vier Bilder im Lesefluss statt fixierter Bühne");
   await m.locator("#kapitel-dynamik").evaluate(step => {
     const p = step.getBoundingClientRect().top + scrollY;
     scrollTo({top:p+step.offsetHeight * .23,behavior:"instant"});
