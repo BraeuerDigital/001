@@ -51,10 +51,10 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(overflow <= 0, `${label} kein horizontaler Overflow (${overflow}px)`);
 
-    const imgs = await page.evaluate(() => [...document.images].map((i) => ({ src: i.currentSrc, alt: i.getAttribute("alt"), ok: i.complete && i.naturalWidth > 0, w: i.getAttribute("width"), h: i.getAttribute("height") })));
+    const imgs = await page.evaluate(() => [...document.images].map((i) => ({ src: i.currentSrc, alt: i.getAttribute("alt"), expected: !i.closest("[hidden]"), ok: i.complete && i.naturalWidth > 0, w: i.getAttribute("width"), h: i.getAttribute("height") })));
     check(imgs.every((i) => i.alt !== null), `${label} alle Bilder haben alt-Attribut`);
-    const broken = imgs.filter((i) => !i.ok).map((i) => i.src);
-    check(broken.length === 0, `${label} alle Bilder geladen ${broken.join(", ")}`);
+    const broken = imgs.filter((i) => i.expected && !i.ok).map((i) => i.src);
+    check(broken.length === 0, `${label} alle sichtbaren Bilder geladen ${broken.join(", ")}`);
     check(imgs.every((i) => i.w && i.h), `${label} alle Bilder mit width/height (kein Layout-Shift)`);
 
     const h1 = await page.locator("h1").count();
@@ -161,20 +161,11 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     await page.click(`.offer-pick[data-offer="${key}"]`);
     const state = await page.evaluate(() => ({ cur: document.querySelector("#offer-preview").dataset.current, pressed: [...document.querySelectorAll(".offer-pick[aria-pressed=true]")].map((b) => b.dataset.offer), cap: document.querySelector(".pv-cap").textContent }));
     check(state.cur === key && state.pressed.join() === key && state.cap.includes(name), `Angebot ${name}: Vorschau und Auswahl wechseln`);
+    const previews = await page.locator('[data-scene]:not([hidden]) img').evaluateAll(async (images) => {
+      return await Promise.all(images.map((i) => i.decode().then(() => i.naturalWidth > 0, () => false)));
+    });
+    check(previews.length > 0 && previews.every(Boolean), `Angebot ${name}: alle zugehörigen Renderings decodieren`);
   }
-  const layers = page.locator(".spatial-explode");
-  await layers.click();
-  check(await layers.getAttribute("aria-pressed") === "true" && await page.locator("#offer-preview.is-exploded[data-current=praesenz]").count() === 1,
-    "Ebenen öffnen, ohne das gewählte Angebot zu ändern");
-  await page.keyboard.press("Escape");
-  check(await layers.getAttribute("aria-pressed") === "false" && await page.locator("#offer-preview.is-exploded").count() === 0 &&
-    await layers.evaluate((b) => document.activeElement === b), "Escape schließt die Ebenen und gibt den Fokus zurück");
-  await layers.click();
-  await page.locator('.offer-pick[data-offer="dynamik"]').click();
-  check(await layers.getAttribute("aria-pressed") === "false" && await page.locator("#offer-preview.is-exploded").count() === 0,
-    "Angebotswechsel schließt die Ebenen wieder");
-  check(await page.locator(".ribbon-segment").first().evaluate((e) => getComputedStyle(e).animationName !== "none"),
-    "Dynamik: die räumliche Vorschau animiert sich ohne reduzierte Bewegung");
   await page.focus('.offer-pick[data-offer="kompakt"]');
   await page.keyboard.press("Enter");
   check(await page.getAttribute("#offer-preview", "data-current") === "kompakt", "Angebot per Tastatur (Enter) wählbar");
@@ -182,19 +173,23 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await det.focus(); await page.keyboard.press("Enter");
   check(await page.locator("#dynamik .o-more").evaluate((d) => d.open), "Details eines Angebots per Tastatur aufklappbar");
 
-  // Dynamik-Demo: Umschalten (auch per Tastatur) und Schritte
-  check(await page.locator(".dyn-static").isVisible() && !(await page.locator(".dyn-live").isVisible()), "Dynamik-Demo startet mit der ruhigen Präsenz-Fassung");
-  await page.click('label[for="dyn-b"]');
-  await page.waitForTimeout(300);
-  check(await page.locator(".dyn-live").isVisible() && !(await page.locator(".dyn-static").isVisible()), "Umschalten auf Dynamik zeigt die bedienbare Sequenz");
-  await page.click('.dyn-steps button[data-step="2"]');
-  check(await page.getAttribute(".dyn-live", "data-step") === "2" && await page.getAttribute('.dyn-steps button[data-step="2"]', "aria-pressed") === "true", "Sequenz: Schritt per Klick wählbar");
-  await page.focus("#dyn-b"); await page.keyboard.press("ArrowLeft");
-  check(await page.locator(".dyn-static").isVisible(), "Umschalter per Tastatur (Pfeiltasten) bedienbar");
+  // Dynamik und 3D bleiben in derselben Paketbühne, alle Steuerelemente sind tastaturbedienbar.
+  check(!(await page.locator("#dynamik-demo").isVisible()) && !(await page.locator(".motion-controls").isVisible()), "Dynamik ist nur für das gewählte Angebot sichtbar");
+  await page.locator('.offer-pick[data-offer="dynamik"]').focus();
+  await page.keyboard.press("Enter");
+  check(await page.locator("#dynamik-demo").isVisible() && await page.locator(".motion-controls").isVisible(), "Dynamik zeigt die bedienbare Sequenz auf der gemeinsamen Bühne");
+  await page.locator('[data-motion="2"]').focus();
+  await page.keyboard.press("Enter");
+  check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.getAttribute('[data-motion="2"]', "aria-pressed") === "true", "Projekt-Perspektive per Tastatur wählbar");
+  check((await page.textContent(".motion-status")).includes("Projekte"), "Perspektivwechsel wird angesagt");
+  await page.click('[data-motion="3"]');
+  check(await page.getAttribute("#dynamik-demo", "data-step") === "3" && (await page.textContent(".motion-story span")) === "Material", "Material-Perspektive per Maus wählbar");
+  await page.click('.offer-pick[data-offer="erlebnis-3d"]');
+  check(await page.locator("#immersive-3d").isVisible() && !(await page.locator(".motion-controls").isVisible()), "Wechsel blendet vorherige Demo aus");
 
   // 3D: erst auf Klick laden
   check(await page.locator("#d3-stage canvas").count() === 0 && await page.locator(".d3-poster").isVisible(), "3D lädt nicht automatisch, Standbild sichtbar");
-  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.includes("demo3d.js")));
+  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /atelier-model\.js|raumlinie\.glb/.test(r.name)));
   check(!jsBefore, "3D-Skript wird vor dem Klick nicht geladen");
   await page.click(".d3-start");
   await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
@@ -202,7 +197,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(await az(page) === 0, "3D startet in der Grundansicht");
   await page.focus("#d3-stage canvas");
   await page.keyboard.press("ArrowRight");
-  check(await azIs(page, 20), `Tastatur: Pfeil rechts dreht (${await az(page)}°)`);
+  check(await azIs(page, 23), `Tastatur: Pfeil rechts dreht (${await az(page)}°)`);
   const z0 = Number(await page.getAttribute("#d3-stage", "data-zoom"));
   await page.keyboard.press("+");
   const zoomed = await page.waitForFunction((z) => Number(document.querySelector("#d3-stage").dataset.zoom) < z - 0.1, z0, { timeout: 8000 }).then(() => true, () => false);
@@ -210,23 +205,34 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await page.keyboard.press("0");
   check(await azIs(page, 0), "Tastatur: 0 setzt zurück");
   await page.click('.d3-controls [data-act="right"]');
-  check(await azIs(page, 45), `Button „Rechts drehen“ (${await az(page)}°)`);
+  check(await azIs(page, 23), `Button „Rechts drehen“ (${await az(page)}°)`);
   await page.click('.d3-controls [data-act="reset"]');
   check(await azIs(page, 0), "Button „Zurücksetzen“");
   const box = await page.locator("#d3-stage canvas").boundingBox();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
   await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(1500);
-  check(await az(page) !== 0, `Maus: Ziehen dreht die Leuchte (${await az(page)}°)`);
-  check(!(await page.locator('.d3-spot[data-spot="dimmer"]').evaluate((e) => e.classList.contains("on"))) || (await az(page)) > 90, "Dimmer ist von vorn verdeckt");
-  await page.click('.d3-details button[data-spot="dimmer"]'); await page.waitForTimeout(2200);
-  check(await page.locator('.d3-spot[data-spot="dimmer"]').evaluate((e) => e.classList.contains("on")), "Detail „Dimmer“ dreht die Leuchte zur Rückseite");
-  check((await page.textContent(".d3-status")).includes("Dimmer"), "Detailbeschreibung wird angesagt (Live-Region)");
+  check(await az(page) !== 0, `Maus: Ziehen dreht die Skulptur (${await az(page)}°)`);
+  await page.click('.d3-controls [data-act="out"]');
+  check(await page.waitForFunction(() => Number(document.querySelector("#d3-stage").dataset.zoom) > 6.7).then(() => true, () => false), "Button verkleinert die Skulptur");
+  check((await page.textContent(".d3-status")).includes("Ziehen zum Drehen"), "Bedienung wird als Live-Status angekündigt");
+  await page.click('.offer-pick[data-offer="praesenz"]');
+  check(!(await page.locator("#d3-stage").isVisible()), "Modell wird beim Paketwechsel ausgeblendet");
+  await page.click('.offer-pick[data-offer="erlebnis-3d"]');
+  check(await page.locator("#d3-stage canvas").count() === 1 && await page.locator("#d3-stage canvas").isVisible(), "Modell lässt sich ohne doppeltes Canvas erneut anzeigen");
   check(errs.length === 0, `Leistungsseite ohne Konsolenfehler ${errs.join(" | ")}`);
   await page.close();
 
-  // Alte Sprungmarken
+  // Alte Sprungmarken und direkte Links zu den Demos.
   page = await desk.newPage();
+  await page.goto(BASE + "/leistungen.html#dynamik-demo", { waitUntil: "networkidle" });
+  check(await page.locator("#dynamik-demo").isVisible() && await page.getAttribute("#offer-preview", "data-current") === "dynamik", "Dynamik-Sprungmarke öffnet passende Bühne");
+  await page.goto(BASE + "/leistungen.html#immersive-3d", { waitUntil: "networkidle" });
+  check(await page.locator("#immersive-3d").isVisible() && await page.getAttribute("#offer-preview", "data-current") === "erlebnis-3d", "Immersive-3D-Sprungmarke öffnet passende Bühne");
+  await page.click('.offer-pick[data-offer="praesenz"]');
+  await page.locator('#erlebnis-3d summary').click();
+  await page.locator('#erlebnis-3d .o-link').click();
+  check(await page.locator("#immersive-3d").isVisible(), "Klick auf dieselbe Sprungmarke öffnet die inzwischen abgewählte 3D-Bühne erneut");
   await page.goto(BASE + "/leistungen.html#auftritt", { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(800);
   const top = await page.locator("#service").evaluate((e) => e.getBoundingClientRect().top);
@@ -264,6 +270,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await page.locator(".d3-start").tap();
   await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
   const cdp = await mob.newCDPSession(page);
+  await page.locator("#d3-stage canvas").scrollIntoViewIfNeeded();
   const cb = await page.locator("#d3-stage canvas").boundingBox();
   const touch = async (pts) => { for (const [type, x, y] of pts) await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }); };
   const cx = cb.x + cb.width / 2, cy = cb.y + cb.height / 2;
@@ -285,40 +292,18 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(errs.length === 0, `Mobil ohne Konsolenfehler ${errs.join(" | ")}`);
   await mob.close();
 
-  // Software-GPU: Das dekorative Hero-Motiv bleibt ein Standbild, die 3D-Demo bleibt testbar.
-  const software = await browser.newContext({ viewport: VIEWPORTS.mobil });
-  await software.addInitScript(() => {
-    const orig = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function(type, options, ...args) {
-      if (type !== "webgl" || !options?.failIfMajorPerformanceCaveat) return orig.call(this, type, options, ...args);
-      return {
-        getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 0x9246 }),
-        getParameter: () => { window.heroSoftwareRendererChecked = true; return "ANGLE (SwiftShader)"; },
-      };
-    };
-  });
-  page = await software.newPage();
-  errs = errorsOf(page);
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await page.waitForFunction(() => window.heroSoftwareRendererChecked === true);
-  check(await page.locator(".brand-fallback").isVisible() && await page.locator("#brand-sculpture canvas").count() === 0 &&
-    await page.locator("#brand-sculpture.is-rendered").count() === 0, "Software-GPU: dekoratives Standbild statt laufender WebGL-Szene");
-  await page.locator(".d3-start").click();
-  await page.waitForSelector("#d3-stage.is-live");
-  check(await page.locator("#d3-stage canvas").count() === 1 && errs.length === 0, "Software-GPU: die ausdrücklich gestartete 3D-Demo bleibt funktionsfähig");
-  await software.close();
-
   // Ohne WebGL: aussagekräftiges Standbild, Seite bleibt bedienbar
   const nogl = await browser.newContext({ viewport: VIEWPORTS.desktop });
   await nogl.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : orig.call(this, t, ...a); }; });
   page = await nogl.newPage();
   errs = errorsOf(page);
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  await page.click('.offer-pick[data-offer="erlebnis-3d"]');
   await page.click(".d3-start"); await page.waitForTimeout(1500);
   check(await page.locator(".d3-poster").isVisible() && await page.locator("#d3-stage canvas").count() === 0, "ohne WebGL: Standbild bleibt sichtbar");
-  check((await page.textContent(".d3-status")).includes("nicht verfügbar") && await page.locator(".d3-start").isDisabled(), "ohne WebGL: klarer Hinweis statt leerer Fläche");
-  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Dimmer") && await page.locator(".d3-details li").count() === 3, "ohne WebGL: Standbild und Detailliste tragen dieselbe Information");
-  await page.click(".faq-list summary");
+  check((await page.textContent(".d3-status")).includes("nicht verfügbar") && await page.locator(".d3-start").isEnabled(), "ohne WebGL: klarer Hinweis statt leerer Fläche");
+  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Rauchglas") && !(await page.locator(".d3-buttons").isVisible()), "ohne WebGL: beschreibendes Standbild ohne funktionslose Steuerung");
+  await page.locator(".faq-list summary").first().click();
   check(await page.locator(".faq-list details").first().evaluate((d) => d.open), "ohne WebGL: Rest der Seite bleibt bedienbar");
   check(errs.length === 0, `ohne WebGL keine Skriptfehler ${errs.join(" | ")}`);
   await nogl.close();
@@ -327,13 +312,14 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   const rm = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "reduce" });
   page = await rm.newPage();
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  await page.click('.offer-pick[data-offer="erlebnis-3d"]');
   await page.click(".d3-start"); await page.waitForSelector("#d3-stage.is-live");
   await page.click('.d3-controls [data-act="right"]'); await page.waitForTimeout(120);
-  check(await az(page) === 45, "reduzierte Bewegung: Drehung ohne Animation");
-  check(await page.locator(".budget-fill").first().evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: keine Balkenanimation");
-  await page.locator('.offer-pick[data-offer="dynamik"]').click();
-  check(await page.locator(".ribbon-segment").first().evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: räumliche Vorschau bleibt statisch");
-  check(await page.locator(".brand-light-sweep").evaluate((e) => getComputedStyle(e).animationName) === "none", "reduzierte Bewegung: kein Lichtschwenk im Hero");
+  check(await az(page) === 23, "reduzierte Bewegung: Drehung ohne Animation");
+  await page.click('.offer-pick[data-offer="dynamik"]');
+  await page.click('[data-motion="2"]');
+  check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.locator(".motion-shade").first().evaluate((e) => getComputedStyle(e).transitionDuration) === "0s", "reduzierte Bewegung: Perspektivwechsel ohne Bewegung nutzbar");
+  check(await page.locator(".atelier-hero-art img").evaluate((e) => getComputedStyle(e).transform) === "none", "reduzierte Bewegung: Hero statisch");
   await rm.close();
 }
 

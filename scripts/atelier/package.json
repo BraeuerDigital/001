@@ -1,0 +1,9 @@
+{
+  "name": "braeuer-atelier-authors",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "three": "0.187.0",
+    "esbuild": "0.28.2"
+  }
+}
