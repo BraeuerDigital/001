@@ -190,7 +190,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 
   // 3D: erst auf Klick laden
   check(await page.locator("#d3-stage canvas").count() === 0 && await page.locator(".d3-poster").isVisible(), "3D lädt nicht automatisch, Standbild sichtbar");
-  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /atelier-model\.js|raumlinie\.glb/.test(r.name)));
+  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /atelier-model\.js|studio-stuhl\.glb/.test(r.name)));
   check(!jsBefore, "3D-Skript wird vor dem Klick nicht geladen");
   await page.click(".d3-start");
   await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
@@ -303,7 +303,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await page.click(".d3-start"); await page.waitForTimeout(1500);
   check(await page.locator(".d3-poster").isVisible() && await page.locator("#d3-stage canvas").count() === 0, "ohne WebGL: Standbild bleibt sichtbar");
   check((await page.textContent(".d3-status")).includes("nicht verfügbar") && await page.locator(".d3-start").isEnabled(), "ohne WebGL: klarer Hinweis statt leerer Fläche");
-  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Rauchglas") && !(await page.locator(".d3-buttons").isVisible()), "ohne WebGL: beschreibendes Standbild ohne funktionslose Steuerung");
+  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Holzstuhl") && !(await page.locator(".d3-buttons").isVisible()), "ohne WebGL: beschreibendes Standbild ohne funktionslose Steuerung");
   await page.locator(".faq-list summary").first().click();
   check(await page.locator(".faq-list details").first().evaluate((d) => d.open), "ohne WebGL: Rest der Seite bleibt bedienbar");
   check(errs.length === 0, `ohne WebGL keine Skriptfehler ${errs.join(" | ")}`);
@@ -353,7 +353,23 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   const page = await ctx.newPage();
   const film = page.locator("[data-scroll-story]");
   const cues = [["kapitel-kompakt","kompakt"], ["kapitel-praesenz","praesenz"], ["kapitel-dynamik","dynamik"], ["kapitel-3d","erlebnis-3d"]];
+  const homeStyle = await ctx.newPage();
+  await homeStyle.goto(BASE + "/", {waitUntil:"networkidle"});
+  const buttonStyle = (node) => {
+    const s = getComputedStyle(node);
+    return [s.borderRadius,s.borderColor,s.color,s.backgroundImage,s.boxShadow];
+  };
+  const buttonBase = await homeStyle.locator(".hero .btn").first().evaluate(buttonStyle);
+  await homeStyle.close();
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  const planButton = page.locator('#core .btn');
+  const serviceStyle = await planButton.evaluate(buttonStyle);
+  check(JSON.stringify(buttonBase) === JSON.stringify(serviceStyle) && serviceStyle[0] === "18px", "Originaler Startseiten-Button im Monatsangebot, inklusive Kupfer-Glow");
+  await planButton.hover();
+  check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
+  await page.evaluate(() => scrollTo({top:240,behavior:"instant"}));
+  check(await page.waitForFunction(() => Number(document.querySelector(".atelier-hero").style.getPropertyValue("--hero-scale")) > 1.07,null,{timeout:3000}).then(() => true, () => false), "Hero bewegt die Kamera schon vor dem ersten Kapitel");
+  check(await page.locator(".atelier-finale img").count() === 0, "Kein Sockel- oder B-Motiv im Abschluss");
   check(await film.getAttribute("data-scroll") === "active", "Scroll-Erzählung mit Bewegungspräferenz aktiv");
   check(await page.locator(".story-stage:not([hidden])").count() === 1 && await page.locator(".story-inline[hidden]").count() === 4, "Desktop: nur die verwendete Bildfassung wird angezeigt");
   for (const [id, key] of [...cues, ...cues.slice(0, -1).reverse()]) {

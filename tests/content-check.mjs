@@ -90,8 +90,10 @@ const d3 = L.match(/<div class="stage-panel demo-panel"[^>]+>[\s\S]*?<\/div>\s*<
 check(d3.includes('id="immersive-3d"') && L.includes('<p class="d3-line">Immersive 3D') && L.includes('class="demo-badge">Demo'), "3D-Demo in der gemeinsamen Bühne, klar als Demo gekennzeichnet");
 check(L.includes('id="dynamik-demo"') && (L.match(/data-motion="[1-3]"/g) || []).length === 3, "Dynamik-Demo enthält drei interaktive Stationen in der Paketbühne");
 check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
-for (const n of ["hero", "hero-720", "kompakt", "praesenz", "erlebnis", "mark", "dynamik1", "dynamik2", "dynamik3"]) check(existsSync(ROOT + "assets/img/atelier/" + n + ".webp"), "Atelier-Render lokal: " + n);
-check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/atelier/raumlinie.glb"), "WebGL-Bundle und echtes Modell werden lokal bereitgestellt");
+for (const n of ["studio", "studio-1080", "studio-mobil", "stuhl-foto", "stuhl-vorn", "stuhl-hinten", "stuhl-detail"]) check(existsSync(ROOT + "assets/img/signatur/" + n + ".webp"), "Neue Designstudie lokal: " + n);
+check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/signatur/studio-stuhl.glb"), "WebGL-Bundle und eigenes Möbelmodell werden lokal bereitgestellt");
+check(!/assets\/img\/atelier\//.test(L) && !/Raumlinie Nº|Rauchglas|Kupferskulptur|Kupferguss/.test(L), "Keine der alten Skulptur- oder Sockelansichten ist eingebunden");
+check(/id="core"[\s\S]*?class="btn ghost" href="kontakt\.html\?paket=core/.test(L) && /class="atelier-actions"><a class="btn"/.test(L), "Anfrage-Schaltflächen nutzen die unveränderten Startseiten-Klassen");
 check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L), "keine externen Einbettungen");
 for (const id of ALIASES) check(leistungenIds.has(id), `alte Sprungmarke #${id} vorhanden`);
 
