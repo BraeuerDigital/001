@@ -6,8 +6,9 @@ Die Designstudie Orbit ersetzt das bisherige Möbelmotiv: Ein dunkler, kupferge�
 
 ## Bewegung und Bedienbarkeit
 
-- Auf breiten Viewports bleibt während der vier Kapitel eine Bildfläche stehen. Szenen und Fortschritt folgen der Scrollposition in beide Richtungen.
-- Auf dem Smartphone bleiben Text und Bilder im Lesefluss. Bei reduzierter Bewegung oder ohne JavaScript bleiben die Kapitelbilder statisch sichtbar.
+- Kompakt, Präsenz, Dynamik und 3D-Erlebnis haben je eine eigene Bildfläche und einen eigenen Kontaktlink. Auf breiten Viewports wechseln Bild und Text ihre Seite. Auf kleinen Viewports steht zuerst der Text und direkt darunter das Bild; die DOM- und Tab-Reihenfolge bleiben überall gleich.
+- Text, Bild und Kupferlinie folgen dem Scrollen in beide Richtungen. Dasselbe Textraster reicht von der Angebotsübersicht über die Bereitstellung, Monatsangebote, den Vergleich und die FAQ bis zum Abschluss. Die Seite überschreibt keine Scroll-Gesten. Bei reduzierter Bewegung oder ohne JavaScript bleiben alle Kapitel statisch sichtbar.
+- Die Dynamik-Studie wechselt beim Scrollen vom Orbit zur Seitenperspektive und zum Kern. Wer die Tasten nutzt, behält die gewählte Perspektive; die drei Tasten funktionieren auch mit reduzierter Bewegung.
 - Das lokale 3D-Modell wird erst per Klick geladen. Drehen und Zoomen funktionieren mit Maus, Touch und Tastatur. Ohne WebGL bleibt die gerenderte Orbit-Ansicht sichtbar.
 
 ## Reproduzierbare Assets
