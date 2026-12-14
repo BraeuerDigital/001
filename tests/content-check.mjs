@@ -86,10 +86,12 @@ for (const must of ["bis zu sechs Inhaltsabschnitten", "Eine gebündelte Korrekt
 check(!/\d\s*(?:&nbsp;)?€/.test(web), "keine erfundenen Projektpreise bei den Website-Angeboten");
 check(lv.includes("Du entscheidest, wo deine Website läuft. Ich kann sie für dich hosten. Wenn du sie lieber selbst bereitstellst, bekommst du den Quellcode und ich helfe dir bei der Einrichtung. Dann brauchst du bei mir kein Hosting-Paket."), "Bereitstellung: Text wie vorgegeben");
 check(L.indexOf('id="bereitstellung"') < L.indexOf('id="monatlich"') && !/€/.test(section(L, "bereitstellung")), "Bereitstellung steht vor den Monatsangeboten und ohne Preis");
-const d3 = section(L, "immersive-3d");
-check(/<p class="d3-line">Immersive 3D<\/p>/.test(d3) && /class="demo-badge">Demo</.test(d3), "3D-Demo: Zeile „Immersive 3D“ und als Demo gekennzeichnet");
-check(/class="demo-badge">Demo/.test(section(L, "dynamik-demo")), "Dynamik-Demo als Demo gekennzeichnet");
-check(existsSync(ROOT + "assets/js/demo3d.js") && existsSync(ROOT + "assets/img/demo-3d-leuchte.webp"), "3D-Szene und Standbild liegen lokal im Projekt");
+const d3 = L.match(/<div class="stage-panel demo-panel"[^>]+>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/)?.[0] || "";
+check(d3.includes('id="immersive-3d"') && L.includes('<p class="d3-line">Immersive 3D') && L.includes('class="demo-badge">Demo'), "3D-Demo in der gemeinsamen Bühne, klar als Demo gekennzeichnet");
+check(L.includes('id="dynamik-demo"') && (L.match(/data-motion="[1-3]"/g) || []).length === 3, "Dynamik-Demo enthält drei interaktive Stationen in der Paketbühne");
+check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
+for (const n of ["hero", "hero-720", "kompakt", "praesenz", "erlebnis", "mark", "dynamik1", "dynamik2", "dynamik3"]) check(existsSync(ROOT + "assets/img/atelier/" + n + ".webp"), "Atelier-Render lokal: " + n);
+check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/atelier/raumlinie.glb"), "WebGL-Bundle und echtes Modell werden lokal bereitgestellt");
 check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L), "keine externen Einbettungen");
 for (const id of ALIASES) check(leistungenIds.has(id), `alte Sprungmarke #${id} vorhanden`);
 
