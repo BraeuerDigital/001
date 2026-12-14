@@ -57,10 +57,48 @@
     replay(motionTitle);
   }));
 
+  // The unenhanced links jump to the full details; after hydration every card
+  // is a native disclosure button, with one full-width panel at a time.
+  const planCandidates = all("a[data-plan]").map((link) => ({
+    link, key: link.dataset.plan, panel: document.getElementById("umfang-" + link.dataset.plan),
+  }));
+  const planButtons = planCandidates.every(({panel}) => panel) ? planCandidates.map(({link, key, panel}) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    for (const attr of ["class", "data-plan", "aria-labelledby", "aria-describedby"]) {
+      button.setAttribute(attr, link.getAttribute(attr));
+    }
+    button.setAttribute("aria-controls", panel.id);
+    button.append(...link.childNodes);
+    link.replaceWith(button);
+    return {key, button, panel};
+  }) : [];
+  const setPlan = (key = "", animate = false) => {
+    for (const {key: name, button, panel} of planButtons) {
+      const open = name === key;
+      const changed = panel.hidden === open;
+      button.setAttribute("aria-expanded", String(open));
+      panel.hidden = !open;
+      if (open && changed && animate) replay(panel);
+      else if (!open) panel.classList.remove("appear");
+    }
+  };
+  setPlan();
+  for (const {key, button, panel} of planButtons) {
+    button.addEventListener("click", () => setPlan(panel.hidden ? key : "", true));
+    const escape = (event) => {
+      if (event.key !== "Escape" || panel.hidden) return;
+      setPlan();
+      button.focus({preventScroll:true});
+    };
+    button.addEventListener("keydown", escape);
+    panel.addEventListener("keydown", escape);
+  }
+
   const legacy = {
     fundament:"core", auftritt:"service", wirkung:"focus",
     "umfang-fundament":"umfang-core", "umfang-auftritt":"umfang-service", "umfang-wirkung":"umfang-focus",
-    betreuung:"monatlich", umfang:"monatlich", vergleich:"monatlich", kundenportal:"monatlich", kosten:"monatlich",
+    betreuung:"monatlich", umfang:"monatlich", kundenportal:"monatlich", kosten:"monatlich",
   };
   const readHash = () => {
     try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; }
@@ -72,8 +110,10 @@
     const id = Object.hasOwn(legacy, hash) ? legacy[hash] : hash;
     const target = id && document.getElementById(id);
     if (!target) return;
+    const plan = planButtons.find(({key, panel}) => id === key || target === panel);
+    if (plan) setPlan(plan.key);
     if (target instanceof HTMLDetailsElement) target.open = true;
-    if (id !== hash || hash === "immersive-3d" || hash === "dynamik-demo" || target instanceof HTMLDetailsElement) {
+    if (id !== hash || hash === "immersive-3d" || hash === "dynamik-demo" || target instanceof HTMLDetailsElement || target === plan?.panel) {
       requestAnimationFrame(() => target.scrollIntoView({ block:"start", behavior:"instant" }));
     }
   };
@@ -114,7 +154,7 @@
         start.disabled = true;
         status.textContent = "3D-Szene wird geladen …";
         try {
-          const { mountScene } = await import("./atelier-model.js?v=signatur-1");
+          const { mountScene } = await import("./atelier-model.js?v=stuhl-2");
           viewer = await mountScene(host, stage, fallback);
           stage.classList.add("is-live");
           start.hidden = true;

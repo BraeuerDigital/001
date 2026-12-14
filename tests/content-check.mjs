@@ -54,18 +54,24 @@ for (const [id, [name, price]] of Object.entries(PLANS)) {
   const art = (L.match(new RegExp(`<article class="plan" id="${id}">([\\s\\S]*?)</article>`)) || [])[1];
   check(!!art, `${name}: Angebot vorhanden (#${id})`);
   if (!art) continue;
-  check(art.includes(`<h3 class="plan-name">${name}</h3>`), `${name}: Name einheitlich`);
+  check(art.includes(`<h3 class="plan-name sr-only">${name}</h3>`) && art.includes(`id="kartenname-${id}">${name}</span>`), `${name}: Name einheitlich`);
   check(art.includes(`<span class="amt">${price}</span> <span class="cur">€</span> <span class="per">/ Monat</span>`), `${name}: ${price} € / Monat`);
-  check(art.includes(`kontakt.html?paket=${id}#contact-form`), `${name}: Anfrage führt zum Kontaktformular mit Angebot`);
+  check(art.includes(`href="#umfang-${id}"`), `${name}: Kartenlink führt ohne JavaScript zum vollständigen Umfang`);
+  const panel = (L.match(new RegExp(`<section class="plan-more" id="umfang-${id}"[^>]*>([\\s\\S]*?)</section>`)) || [])[1];
+  check(panel?.includes(`kontakt.html?paket=${id}#contact-form`), `${name}: Anfrage führt zum Kontaktformular mit Angebot`);
   check(lv.includes(`${name} kostet ${price} €`), `${name}: FAQ nennt ${price} €`);
   check(desc.includes(`${name} (${price} €)`) && og.includes(`${name} (${price} €)`), `${name}: Meta- und OG-Beschreibung nennen ${price} €`);
   const svc = graph.find((n) => n["@id"] === `https://braeuer.digital/leistungen.html#${id}`);
   const want = price.toFixed(2);
   check(svc?.name === name && svc?.offers?.price === want && svc?.offers?.priceSpecification?.price === want && svc?.offers?.priceCurrency === "EUR" && svc?.offers?.priceSpecification?.referenceQuantity?.unitCode === "MON", `${name}: JSON-LD ${want} EUR pro Monat`);
 }
-const plans = section(L, "monatlich");
+const plans = L.slice(L.indexOf('id="monatlich"'), L.indexOf('id="faq"'));
 const pv = visible(plans);
 check((plans.match(/<article class="plan"/g) || []).length === 3, "genau drei öffentliche Monatsangebote");
+const compare = visible(L.slice(L.indexOf('<div class="plan-compare"'), L.indexOf('<div class="plan-rules">')));
+for (const value of ["Core", "Service", "Focus", "27 €", "73 €", "137 €", "Hosting + HTTPS", "Monatlicher Kurzcheck", "30 Min.", "75 Min.", "Gezielte Optimierung"]) {
+  check(compare.includes(value), `Vergleichstabelle: ${value}`);
+}
 for (const must of ["Hosting für eine Website inklusive HTTPS", "Keine Inhaltsänderungen und keine manuelle Pflege", "Kein Kundenportal", "Monatlicher Kurzcheck der wichtigsten Seiten und Kontaktwege", "Bis zu 30 Minuten für Änderungen an bestehenden Inhalten", "Öffnungszeiten aktualisieren, ein Bild austauschen oder einen Link korrigieren", "Insgesamt bis zu 75 Minuten für Pflege und gezielte Optimierung", "kein zusätzliches 30-Minuten-Kontingent", "Anfrageweg auf dem Handy verbessern", "für die lokale Suche schärfen", "Die Abstimmung zählt zum Zeitbudget", "Abstimmung und Analyse zählen zum Zeitbudget", "nicht in den Folgemonat übertragen", "Neue Seiten, größere Umbauten und Änderungen an 3D-Szenen", "Externe Domain- oder Anbietergebühren sind nicht automatisch enthalten"]) {
   check(pv.includes(must), `Monatsangebote: „${must}“`);
 }
@@ -92,6 +98,7 @@ check(L.includes('id="dynamik-demo"') && (L.match(/data-motion="[1-3]"/g) || [])
 check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
 for (const n of ["studio", "studio-1080", "studio-mobil", "stuhl-foto", "stuhl-vorn", "stuhl-hinten", "stuhl-detail"]) check(existsSync(ROOT + "assets/img/signatur/" + n + ".webp"), "Neue Designstudie lokal: " + n);
 check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/signatur/studio-stuhl.glb"), "WebGL-Bundle und eigenes Möbelmodell werden lokal bereitgestellt");
+for (const texture of ["stuhl-2-holz.jpg", "stuhl-2-leder.jpg", "stuhl-2-schatten.png"]) check(existsSync(ROOT + "assets/img/signatur/" + texture), "WebGL-Textur lokal: " + texture);
 check(!/assets\/img\/atelier\//.test(L) && !/Raumlinie Nº|Rauchglas|Kupferskulptur|Kupferguss/.test(L), "Keine der alten Skulptur- oder Sockelansichten ist eingebunden");
 check(/id="core"[\s\S]*?class="btn ghost" href="kontakt\.html\?paket=core/.test(L) && /class="atelier-actions"><a class="btn"/.test(L), "Anfrage-Schaltflächen nutzen die unveränderten Startseiten-Klassen");
 check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L), "keine externen Einbettungen");
