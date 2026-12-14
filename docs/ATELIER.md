@@ -4,7 +4,7 @@
 
 Der Einstieg ist eine neue fotografische Studioszene: dunkler Stein, ein real wirkender Arbeitsplatz und seitliches Fensterlicht. Typografie, Kupferakzente und die abgerundeten Glow-Buttons stammen aus dem bestehenden Startseiten-Design. Innerhalb der Scroll-Strecke wächst ein Beispiel für ein fiktives Möbelatelier von einem Onepager über einen Mehrseiten-Auftritt bis zur geführten Detailansicht und einem drehbaren Möbelmodell. Der Abschluss besteht aus Typografie und einer Anfrage, ohne Sockel oder Logo-Motiv.
 
-Die Leistungsseite trennt einmalige Website-Erstellung von Hosting und Betreuung. Die Links zu Preisen, Angebote und Kontakt sind unverändert. Das prägende Werkzeug ist ein Studio-Lichtzug, der Kamera, Szenenwechsel und die Entdeckung des Kupferdetails verbindet.
+Die Leistungsseite trennt einmalige Website-Erstellung von Hosting und Betreuung. Die Monatsangebote bilden auch auf dem Smartphone eine Dreierreihe. Eine Auswahl leuchtet in Kupfer auf und öffnet darunter genau einen Leistungsumfang in voller Breite; die Vergleichstabelle bleibt unabhängig davon lesbar. Die Preise und Leistungsumfänge sind unverändert. Das prägende Werkzeug ist ein Studio-Lichtzug, der Kamera, Szenenwechsel und die Entdeckung des Kupferdetails verbindet.
 
 ## Bewegung und Bedienbarkeit
 

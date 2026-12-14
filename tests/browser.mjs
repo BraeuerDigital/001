@@ -239,14 +239,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   const top = await page.locator("#service").evaluate((e) => e.getBoundingClientRect().top);
   check(top >= -10 && top < 400, `alte Sprungmarke #auftritt landet bei Service (${Math.round(top)}px)`);
   await page.goto(BASE + "/leistungen.html#umfang-wirkung", { waitUntil: "networkidle" }); await page.waitForTimeout(500);
-  check(await page.locator("#umfang-focus").evaluate((d) => d.open), "alte Sprungmarke #umfang-wirkung öffnet den Umfang von Focus");
+  check(await page.locator("#umfang-focus").isVisible(), "alte Sprungmarke #umfang-wirkung öffnet den Umfang von Focus");
   await page.goto(BASE + "/leistungen.html#umfang-core", { waitUntil: "networkidle" });
-  check(await page.locator("#umfang-core").evaluate((d) => d.open), "Sprungmarke #umfang-core öffnet den Umfang");
+  check(await page.locator("#umfang-core").isVisible(), "Sprungmarke #umfang-core öffnet den Umfang");
 
   // Kontaktübergabe (ohne echte Nachricht)
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
   await scrollThrough(page);
-  await page.click('#service a.btn');
+  await page.click('#service button.plan-tile');
+  await page.click('#umfang-service a.btn');
   await page.waitForURL(/kontakt\.html\?paket=service/);
   check((await page.inputValue("#message")).startsWith("Ich interessiere mich für das Monatsangebot Service."), "„Service anfragen“ belegt das Kontaktformular vor");
   for (const [p, want] of [["praesenz", "das Website-Angebot Präsenz"], ["selbst", "die eigene Bereitstellung"], ["auftritt", "das Monatsangebot Service"], ["constructor", null]]) {
@@ -362,11 +363,12 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   const buttonBase = await homeStyle.locator(".hero .btn").first().evaluate(buttonStyle);
   await homeStyle.close();
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  const planButton = page.locator('#core .btn');
+  await page.locator('#core button.plan-tile').click();
+  const planButton = page.locator('#umfang-core .btn');
   const serviceStyle = await planButton.evaluate(buttonStyle);
   check(JSON.stringify(buttonBase) === JSON.stringify(serviceStyle) && serviceStyle[0] === "18px", "Originaler Startseiten-Button im Monatsangebot, inklusive Kupfer-Glow");
   await planButton.hover();
-  check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
+  check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#umfang-core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
   await page.evaluate(() => scrollTo({top:240,behavior:"instant"}));
   check(await page.waitForFunction(() => Number(document.querySelector(".atelier-hero").style.getPropertyValue("--hero-scale")) > 1.07,null,{timeout:3000}).then(() => true, () => false), "Hero bewegt die Kamera schon vor dem ersten Kapitel");
   check(await page.locator(".atelier-finale img").count() === 0, "Kein Sockel- oder B-Motiv im Abschluss");
@@ -417,6 +419,53 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(await m.waitForFunction(s => Number(getComputedStyle(document.querySelector(s)).opacity) > .6, picture, {timeout:3000}).then(() => true, () => false), "Mobil: Dynamik reagiert sichtbar auf Scrollen");
   check(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobil: kein horizontaler Überlauf in der Erzählung");
   await mobile.close();
+}
+
+// Monthly prices: touch and keyboard use the same accessible disclosure buttons.
+{
+  console.log("== Drei Karten und Vergleich");
+  const widths = [320, 375, 390, 580, 1280];
+  for (const width of widths) {
+    const isMobile = width < 721;
+    const ctx = await browser.newContext({viewport:{width,height:820},hasTouch:isMobile,isMobile});
+    const p = await ctx.newPage();
+    await p.goto(BASE + "/leistungen.html#monatlich", {waitUntil:"networkidle"});
+    const selectors = p.locator("button.plan-tile");
+    const table = p.locator("#vergleich table");
+    const row = await selectors.evaluateAll(cards => cards.map(e => {
+      const r = e.getBoundingClientRect();
+      return {x:r.x,y:r.y,right:r.right,height:r.height,fit:e.scrollWidth<=e.clientWidth};
+    }));
+    check(row.length === 3 && row.every((r,i) => r.y === row[0].y && r.fit && r.height >= 44 && r.x >= 0 && r.right <= width && (!i || r.x >= row[i-1].right)), `${width}px: drei lesbare Karten in derselben Zeile, ohne Wischen`);
+    check((await table.boundingBox()).width <= width && await table.evaluate(t => t.scrollWidth <= t.clientWidth + 1) && (await table.locator("thead th").allTextContents()).join(" ") === "Leistung Core Service Focus", `${width}px: alle Vergleichsspalten ohne Wischen`);
+    check(await p.locator(".plan-more:visible").count() === 0, `${width}px: alle Details starten geschlossen`);
+    const service = selectors.nth(1);
+    const focus = selectors.nth(2);
+    const trigger = async (control) => isMobile ? control.tap() : control.press("Enter");
+    await trigger(service);
+    const detail = p.locator("#umfang-service");
+    const detailBox = await detail.boundingBox();
+    const cardBox = await service.boundingBox();
+    check(await service.getAttribute("aria-expanded") === "true" && (await service.getAttribute("aria-controls")) === "umfang-service" && detailBox?.width >= cardBox.width*2.7 && detailBox.y >= cardBox.y+cardBox.height-1, `${width}px: Leistungsumfang öffnet sich in voller Breite unter den Karten`);
+    await trigger(focus);
+    check(await service.getAttribute("aria-expanded") === "false" && await focus.getAttribute("aria-expanded") === "true" && await p.locator(".plan-more:visible").count() === 1 && await p.locator("#umfang-focus").isVisible(), `${width}px: der Wechsel schließt das andere Paket`);
+    await trigger(focus);
+    check(await p.locator(".plan-more:visible").count() === 0, `${width}px: erneute Aktivierung schließt das Paket`);
+    if (width === 390 || width === 1280) {
+      await trigger(service);
+      await p.locator("#umfang-service .btn").press("Escape");
+      check(await p.locator(".plan-more:visible").count() === 0 && await service.evaluate(e => e === document.activeElement), `${width}px: Escape schließt, Fokus kehrt zur Karte zurück`);
+      await trigger(service);
+      await p.locator(".plans-sec .wrap").screenshot({path:`tests/screenshots/monatsangebote_${width}.png`});
+    }
+    await ctx.close();
+  }
+  const fallback = await browser.newContext({viewport:{width:375,height:820},javaScriptEnabled:false});
+  const p = await fallback.newPage();
+  await p.goto(BASE + "/leistungen.html#monatlich", {waitUntil:"networkidle"});
+  await p.locator('#core a.plan-tile').click();
+  check(new URL(p.url()).hash === "#umfang-core" && await p.locator(".plan-more:visible").count() === 3 && await p.locator("#umfang-core .btn").isVisible(), "Ohne JavaScript: Karten verlinken auf die vollständigen Angebotsdetails und Anfrage");
+  await fallback.close();
 }
 
 await browser.close();
