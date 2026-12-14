@@ -285,6 +285,29 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(errs.length === 0, `Mobil ohne Konsolenfehler ${errs.join(" | ")}`);
   await mob.close();
 
+  // Software-GPU: Das dekorative Hero-Motiv bleibt ein Standbild, die 3D-Demo bleibt testbar.
+  const software = await browser.newContext({ viewport: VIEWPORTS.mobil });
+  await software.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, options, ...args) {
+      if (type !== "webgl" || !options?.failIfMajorPerformanceCaveat) return orig.call(this, type, options, ...args);
+      return {
+        getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 0x9246 }),
+        getParameter: () => { window.heroSoftwareRendererChecked = true; return "ANGLE (SwiftShader)"; },
+      };
+    };
+  });
+  page = await software.newPage();
+  errs = errorsOf(page);
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.heroSoftwareRendererChecked === true);
+  check(await page.locator(".brand-fallback").isVisible() && await page.locator("#brand-sculpture canvas").count() === 0 &&
+    await page.locator("#brand-sculpture.is-rendered").count() === 0, "Software-GPU: dekoratives Standbild statt laufender WebGL-Szene");
+  await page.locator(".d3-start").click();
+  await page.waitForSelector("#d3-stage.is-live");
+  check(await page.locator("#d3-stage canvas").count() === 1 && errs.length === 0, "Software-GPU: die ausdrücklich gestartete 3D-Demo bleibt funktionsfähig");
+  await software.close();
+
   // Ohne WebGL: aussagekräftiges Standbild, Seite bleibt bedienbar
   const nogl = await browser.newContext({ viewport: VIEWPORTS.desktop });
   await nogl.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : orig.call(this, t, ...a); }; });

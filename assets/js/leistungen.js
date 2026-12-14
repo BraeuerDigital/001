@@ -27,7 +27,7 @@
       if(!visible){pause();return;}
       if(!loading && !model){
         loading=true;
-        import("./brand-sculpture.js?v=20261214-ci1").then(m=>{
+        import("./brand-sculpture.js?v=20261214-ci2").then(m=>{
           if (reduced.matches) return;
           model=m.start(art);
           art.querySelector("canvas")?.addEventListener("webglcontextlost",()=>{pause();model?.destroy();model=null;art.classList.remove("is-rendered");},{once:true});
