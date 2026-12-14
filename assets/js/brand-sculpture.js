@@ -114,8 +114,16 @@ const VIEW={az:.20,el:.10,dist:5.0,ty:.91};
 const LIMITS={el:[-.25,.55],dist:[4.4,6]};
 export function start(root, { reducedMotion = false, onChange = () => {} } = {}) {
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });
+  // This decorative effect has a still image; avoid a costly software renderer for it.
+  const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
   if (!gl) throw new Error("WebGL nicht verfügbar");
+  // Chromium may still offer SwiftShader with the caveat flag requested above.
+  // Use the renderer class only here as a local fallback decision, not for tracking.
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const renderer = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  if (/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer || "")) {
+    throw new Error("Software-Rendering: Standbild für die dekorative Szene verwenden");
+  }
 
   const compile = (vs, fs) => {
     const p = gl.createProgram();
