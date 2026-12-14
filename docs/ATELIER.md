@@ -1,25 +1,21 @@
 # Bräuer.Digital Leistungsseite
 
-## Gestaltung
+## Orbit
 
-Der Einstieg ist eine neue fotografische Studioszene: dunkler Stein, ein real wirkender Arbeitsplatz und seitliches Fensterlicht. Typografie, Kupferakzente und die abgerundeten Glow-Buttons stammen aus dem bestehenden Startseiten-Design. Innerhalb der Scroll-Strecke wächst ein Beispiel für ein fiktives Möbelatelier von einem Onepager über einen Mehrseiten-Auftritt bis zur geführten Detailansicht und einem drehbaren Möbelmodell. Der Abschluss besteht aus Typografie und einer Anfrage, ohne Sockel oder Logo-Motiv.
-
-Die Leistungsseite trennt einmalige Website-Erstellung von Hosting und Betreuung. Die Monatsangebote bilden auch auf dem Smartphone eine Dreierreihe. Eine Auswahl leuchtet in Kupfer auf und öffnet darunter genau einen Leistungsumfang in voller Breite; die Vergleichstabelle bleibt unabhängig davon lesbar. Die Preise und Leistungsumfänge sind unverändert. Das prägende Werkzeug ist ein Studio-Lichtzug, der Kamera, Szenenwechsel und die Entdeckung des Kupferdetails verbindet.
+Die Designstudie Orbit ersetzt das bisherige Möbelmotiv: Ein dunkler, kupfergeäderter Kern schwebt zwischen unterschiedlich geneigten Kupferbahnen. Der Himmel liegt in mehreren Tiefen, damit Sterne und Nebel beim Scrollen unterschiedlich schnell ziehen. Die Seite führt vom ersten Blick über die verschiedenen Leistungsstufen bis zum frei drehbaren Objekt. Die bestehende Bräuer.Digital-Typografie, die Kupfer-Buttons, alle Preise sowie die drei Monatskarten und ihr Vergleich bleiben erhalten.
 
 ## Bewegung und Bedienbarkeit
 
-- Das Hero-Bild reagiert schon bei den ersten Scrollbewegungen. Auf breiten Viewports bleibt während der vier Kapitel eine Bildfläche stehen; Fortschritt und Szenen sind vorwärts und rückwärts an die Scrollposition gebunden.
-- Mobil erscheinen Text und Bilder direkt untereinander. Die dynamische Sequenz behält ihren Perspektivwechsel, ohne den Scroll einzufangen. Ohne JavaScript oder bei reduzierter Bewegung bleiben Inhalte und Bilder im Lesefluss.
-- Die 3D-Demo bleibt freiwillig. Erst nach Klick werden das lokale Three.js-Bundle und das WebGL-Modell geladen. Drehen und Zoomen funktionieren mit Maus, Touch und Tastatur; ohne WebGL bleibt die gerenderte Stuhlansicht sichtbar.
+- Auf breiten Viewports bleibt während der vier Kapitel eine Bildfläche stehen. Szenen und Fortschritt folgen der Scrollposition in beide Richtungen.
+- Auf dem Smartphone bleiben Text und Bilder im Lesefluss. Bei reduzierter Bewegung oder ohne JavaScript bleiben die Kapitelbilder statisch sichtbar.
+- Das lokale 3D-Modell wird erst per Klick geladen. Drehen und Zoomen funktionieren mit Maus, Touch und Tastatur. Ohne WebGL bleibt die gerenderte Orbit-Ansicht sichtbar.
 
-## Technik
-
-Die WebP-Bilder unter assets/img/signatur werden lokal ausgeliefert. Das Möbelmodell und die drei ergänzenden Ansichten verwenden dieselbe Geometrie, in der Astra-Überarbeitung mit sich verjüngenden Beinen, Sitznaht, Holzmaserung und aufgesetzter Kupferverbindung. Sie werden aus dem gleichen Blender-Modell erzeugt:
+## Reproduzierbare Assets
 
 ```bash
-blender -b -t 5 -P scripts/signatur/studio-stuhl.py -- /tmp/bd-signatur
-python scripts/signatur/publish-stuhl.py /tmp/bd-signatur/studio-stuhl.glb assets/img/signatur
+blender -b -t 8 -P scripts/kosmos/orbit.py -- /tmp/bd-kosmos
+python scripts/kosmos/posters.py /tmp/bd-kosmos
 (cd scripts/atelier && npm install && ./node_modules/.bin/esbuild model.mjs --bundle --format=esm --minify --outfile=../../assets/js/atelier-model.js)
 ```
 
-Die drei Texturen (Dateien mit Präfix stuhl-2-) werden beim Beispielklick vom gleichen Host geladen; die bestehende Content Security Policy benötigt keine Blob-Ausnahme. Der Browser benötigt keine externen Bilder, Skripte oder Dienste. Die Tests verifizieren Inhalte, Preise, CTA-Gestaltung, Tastatur, 3D-Fallback und Scroll-Bewegung auf Desktop und Mobilgeräten.
+Die Poster benötigen NumPy, Pillow und SciPy. Das GLB speichert die Obsidian- und Kupferzeichnung direkt als Scheitelpunktfarben. Dadurch sind keine zusätzlichen Texturen oder Änderungen der Content Security Policy notwendig. Dieselbe Geometrie liegt den Standbildern zugrunde. WebP-Bilder, Modell und Viewer-Bundle werden vom gleichen Host ausgeliefert.

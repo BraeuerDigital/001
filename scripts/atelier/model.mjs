@@ -1,25 +1,24 @@
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, Color, Group, DirectionalLight, HemisphereLight,
+  WebGLRenderer, Scene, PerspectiveCamera, Group, DirectionalLight, HemisphereLight,
   DataTexture, FloatType, RGBAFormat, EquirectangularReflectionMapping, ACESFilmicToneMapping
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export async function mountScene(host, stage, fail) {
   const canvas = document.createElement("canvas");
-  const context = canvas.getContext("webgl2", { antialias:true, alpha:false, powerPreference:"low-power" });
+  const context = canvas.getContext("webgl2", { antialias:true, alpha:true, powerPreference:"low-power" });
   if (!context) throw Error("WebGL 2 unavailable");
   canvas.tabIndex = 0;
-  canvas.setAttribute("aria-label", "Holzstuhl. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen, Null setzt zurück.");
-  const renderer = new WebGLRenderer({ canvas, context });
+  canvas.setAttribute("aria-label", "Lichtskulptur Orbit. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen, Null setzt zurück.");
+  const renderer = new WebGLRenderer({ canvas, context, alpha:true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   const scene = new Scene();
-  scene.background = new Color("#211814");
   const light = new HemisphereLight("#fff1da", "#594034", 1.6);
   scene.add(light);
   for (const [pos, color, intensity] of [
-    [[-4,5,4],"#fff3df",2.4], [[4,3,-3],"#ffcea8",2.0], [[2,0,5],"#f6d5bd",.65],
+    [[-4,5,4],"#fff3df",2.4], [[4,3,-3],"#ffac80",2.65], [[2,0,5],"#f6d5bd",.65],
   ]) {
     const a = new DirectionalLight(color, intensity);
     a.position.set(...pos);
@@ -56,7 +55,7 @@ export async function mountScene(host, stage, fail) {
         camera.aspect=width/height;
         camera.updateProjectionMatrix();
       }
-      turn.rotation.y=angle+.35;
+      turn.rotation.y=angle+.38;
       camera.position.set(0,Math.sin(pitch)*zoom,Math.cos(pitch)*zoom);
       camera.lookAt(0,0,0);
       renderer.render(scene,camera);
@@ -78,7 +77,7 @@ export async function mountScene(host, stage, fail) {
     env.dispose();renderer.dispose();canvas.remove();
   }
   try {
-    const model = await new GLTFLoader().loadAsync(new URL("../img/signatur/studio-stuhl.glb?v=stuhl-2",import.meta.url).href);
+    const model = await new GLTFLoader().loadAsync(new URL("../img/kosmos/orbit.glb?v=orbit-1",import.meta.url).href);
     turn.add(model.scene);
     host.append(canvas);
     observer = new ResizeObserver(redraw);

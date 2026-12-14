@@ -46,7 +46,7 @@
   };
   picks.forEach((b) => b.addEventListener("click", () => select(b.dataset.offer)));
   const motionButtons = all("[data-motion]");
-  const motionCopy = { 1: "Studio", 2: "Projekte", 3: "Material" };
+  const motionCopy = { 1: "Orbit", 2: "Perspektive", 3: "Kern" };
   motionButtons.forEach((b) => b.addEventListener("click", () => {
     const step = b.dataset.motion;
     if (!motion || !motionTitle || !motionStatus || !Object.hasOwn(motionCopy, step)) return;
@@ -154,7 +154,7 @@
         start.disabled = true;
         status.textContent = "3D-Szene wird geladen …";
         try {
-          const { mountScene } = await import("./atelier-model.js?v=stuhl-2");
+          const { mountScene } = await import("./atelier-model.js?v=orbit-1");
           viewer = await mountScene(host, stage, fallback);
           stage.classList.add("is-live");
           start.hidden = true;
@@ -179,7 +179,8 @@
       hero.style.setProperty("--hero-scale", (1.02 + p * (mobile ? .11 : .26)).toFixed(3));
       hero.style.setProperty("--hero-y", Math.round(p * (mobile ? 18 : 32)) + "px");
       hero.style.setProperty("--hero-copy-offset", Math.round(-p * (mobile ? 8 : 24)) + "px");
-      hero.style.setProperty("--key-light-x", Math.round(-68 + p * 130) + "%");
+      hero.style.setProperty("--orbit-drift", Math.round(-p * (mobile ? 34 : 62)) + "px");
+      hero.style.setProperty("--orbit-tilt", (p * 12).toFixed(1) + "deg");
     };
     const queue = () => { if (visible && !frame && !reduce.matches) frame = requestAnimationFrame(paint); };
     if ("IntersectionObserver" in window) {

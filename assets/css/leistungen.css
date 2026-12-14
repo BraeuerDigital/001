@@ -306,3 +306,75 @@ body:has(.atelier) .quick{display:none}
  .atelier-hero-art img,.atelier-hero-inner .atelier-intro{transform:none;transition:none}
  .hero-light{display:none}
 }
+
+/* Orbit — copper dust and plum-black skies; animation follows scroll, never traps it. */
+.atelier-hero{--orbit-drift:0px;--orbit-tilt:0deg;background:#0a0b11}
+.atelier-hero-art{width:94%}
+.atelier-hero-art::after{
+  background:linear-gradient(90deg,#0a0b11 0%,#0a0b11f0 13%,#0a0b118c 34%,transparent 60%),
+    linear-gradient(0deg,#0a0b11 0%,transparent 23%),linear-gradient(180deg,#0a0b118a,transparent 23%);
+}
+.atelier-hero-art img{object-position:69% 50%;transform-origin:72% 54%}
+.hero-light{inset:0;isolation:isolate}
+.hero-light::before,.hero-light::after{
+  content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+  transform:translateY(var(--orbit-drift)) rotate(var(--orbit-tilt));
+}
+.hero-light::before{
+  opacity:.88;transform-origin:73% 49%;
+  background:radial-gradient(ellipse at 70% 59%,#e087531f,transparent 43%),
+    radial-gradient(1.5px 1.5px at 62% 30%,#ffdec6 55%,transparent 100%),
+    radial-gradient(1px 1px at 89% 31%,#f4af80 55%,transparent 100%),
+    radial-gradient(1.5px 1.5px at 94% 67%,#f4af80 55%,transparent 100%),
+    radial-gradient(1px 1px at 45% 68%,#ffe4cd 55%,transparent 100%),
+    radial-gradient(1.5px 1.5px at 55% 78%,#e5a181 55%,transparent 100%),
+    radial-gradient(1px 1px at 79% 81%,#ffe4cd 55%,transparent 100%);
+}
+.hero-light::after{
+  transform:translateY(calc(-.52 * var(--orbit-drift)));
+  background:radial-gradient(12px 1px at 82% 24%,#ffd1a0a8,transparent),
+    radial-gradient(1px 11px at 82% 24%,#ffd1a0a8,transparent),
+    radial-gradient(2px 2px at 82% 24%,#ffe6c4 48%,transparent 100%),
+    radial-gradient(9px 1px at 94% 50%,#ffbd858c,transparent),
+    radial-gradient(1px 9px at 94% 50%,#ffbd858c,transparent),
+    radial-gradient(1.5px 1.5px at 94% 50%,#ffe6c4 48%,transparent 100%);
+}
+.art-label strong{font-size:clamp(2rem,4vw,4rem);line-height:1;letter-spacing:-.055em;color:#f7d8c3}
+.story{
+  --story-ink:#0e0c15;--story-depth:#171020;
+  background:radial-gradient(ellipse at 13% 34%,#391e3254,transparent 48%),linear-gradient(180deg,#0a0b11,#17111e 79%,#18111a);
+}
+.story-screen,.story-inline,.stage-image{border-radius:clamp(10px,1.3vw,20px)}
+.story-screen{border-color:#9c654b8c;box-shadow:0 20px 70px #08070ddc,0 0 52px #b8715420}
+.story-step{border-bottom-color:#66453690}
+.story-index>span{box-shadow:inset 0 0 14px #b3694f3d;background:#61433134}
+.story-rail>span{background:linear-gradient(90deg,#775043,#f5b996 80%,#ffe0bd);box-shadow:0 0 13px #d5946abe}
+.story-ink strong{font-size:clamp(1.85rem,4.2vw,5.25rem)}
+.story .story-shot-spatial .story-scan{background:linear-gradient(117deg,transparent 40%,#ffc49246 50%,transparent 60%)}
+.stage-image{background:#16101d;box-shadow:0 14px 36px #572f2922}
+.atelier .atelier-canvas{background:#100c16 url("../img/kosmos/orbit-himmel.webp") center / cover no-repeat}
+.atelier-canvas canvas{position:relative}
+.atelier .gallery{
+  background:radial-gradient(ellipse at 100% 1%,#ebc8b357,transparent 35%),var(--paper);
+}
+.atelier .plans-sec{
+  background:radial-gradient(ellipse at 54% 0%,#e4beae24,transparent 52%),var(--paper);
+}
+.plan-tile::before{
+  content:"";pointer-events:none;position:absolute;inset:0;border-radius:inherit;
+  background:radial-gradient(1px 1px at 88% 17%,#f9c6a9c2,transparent),
+    radial-gradient(1.5px 1.5px at 76% 10%,#f9c6a9b3,transparent),
+    radial-gradient(1px 1px at 95% 11%,#f9c6a9a0,transparent),
+    radial-gradient(1px 1px at 94% 25%,#f9c6a975,transparent);
+}
+.atelier-finale::before{
+  background:linear-gradient(180deg,#0a0d11 0%,#0a0d11c9 20%,#130e1a90 65%,#0a0d11 100%),
+    url("../img/kosmos/orbit-himmel.webp") center 48% / cover no-repeat;
+}
+@media(max-width:720px){
+  .atelier-hero-art{width:100%;height:clamp(240px,87vw,450px)}
+  .atelier-hero-art::after{background:linear-gradient(180deg,#0a0b11a6 0%,transparent 20%,transparent 65%,#0a0b11 98%)}
+  .atelier-hero-art img{object-position:center 45%;transform-origin:55% 51%}
+  .hero-light{inset:auto 0 0;height:clamp(240px,87vw,450px)}
+  .hero-light::before{opacity:.63}
+}
