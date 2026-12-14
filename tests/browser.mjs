@@ -234,7 +234,10 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   page = await desk.newPage();
   for (const [hash, selector] of [["dynamik-demo", "#dynamik-demo"], ["immersive-3d", "#immersive-3d"], ["kapitel-3d", "#erlebnis-3d"], ["offer-preview", "#pakete"]]) {
     await page.goto(BASE + "/leistungen.html#" + hash, { waitUntil: "networkidle" });
-    const inView = await page.locator(selector).evaluate(el => { const r = el.getBoundingClientRect(); return r.bottom > 72 && r.top < innerHeight; });
+    const inView = await page.waitForFunction((target) => {
+      const r = document.querySelector(target).getBoundingClientRect();
+      return r.bottom > 72 && r.top < innerHeight;
+    }, selector, {timeout:3000}).then(() => true, () => false);
     check(inView, `Sprungmarke #${hash} zeigt ihr Ziel`);
   }
   await page.goto(BASE + "/leistungen.html#auftritt", { waitUntil: "networkidle" });
