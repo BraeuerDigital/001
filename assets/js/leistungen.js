@@ -28,7 +28,12 @@
     for (const b of picks) b.setAttribute("aria-pressed", String(b.dataset.offer === name));
     for (const panel of previews) {
       panel.hidden = panel.dataset.scene !== name;
-      if (!panel.hidden && animate) replay(panel);
+      if (!panel.hidden) {
+        // Fetch the selected stage's shots, including clipped motion frames,
+        // without relying on viewport lazy-loading to detect each masked image.
+        all("img[loading=lazy]", panel).forEach((image) => { image.loading = "eager"; });
+        if (animate) replay(panel);
+      }
     }
     if (motionControls) motionControls.hidden = name !== "dynamik";
     if (d3Controls) d3Controls.hidden = name !== "erlebnis-3d";

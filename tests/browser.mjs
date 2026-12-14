@@ -161,10 +161,11 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     await page.click(`.offer-pick[data-offer="${key}"]`);
     const state = await page.evaluate(() => ({ cur: document.querySelector("#offer-preview").dataset.current, pressed: [...document.querySelectorAll(".offer-pick[aria-pressed=true]")].map((b) => b.dataset.offer), cap: document.querySelector(".pv-cap").textContent }));
     check(state.cur === key && state.pressed.join() === key && state.cap.includes(name), `Angebot ${name}: Vorschau und Auswahl wechseln`);
-    const previews = await page.locator('[data-scene]:not([hidden]) img').evaluateAll(async (images) => {
-      return await Promise.all(images.map((i) => i.decode().then(() => i.naturalWidth > 0, () => false)));
-    });
-    check(previews.length > 0 && previews.every(Boolean), `Angebot ${name}: alle zugehörigen Renderings decodieren`);
+    const previews = await page.waitForFunction(() => {
+      const images = [...document.querySelectorAll('[data-scene]:not([hidden]) img')];
+      return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0);
+    }, null, { timeout: 10000 }).then(() => true, () => false);
+    check(previews, `Angebot ${name}: alle zugehörigen Renderings vollständig geladen`);
   }
   await page.focus('.offer-pick[data-offer="kompakt"]');
   await page.keyboard.press("Enter");
