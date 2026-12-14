@@ -150,11 +150,13 @@
       const rect = hero.getBoundingClientRect();
       const p = reduce.matches ? 0 : clamp(-rect.top / Math.max(1, rect.height * .77));
       const mobile = innerWidth <= 720;
-      hero.style.setProperty("--hero-scale", (1.02 + p * (mobile ? .11 : .26)).toFixed(3));
-      hero.style.setProperty("--hero-y", Math.round(p * (mobile ? 18 : 32)) + "px");
-      hero.style.setProperty("--hero-copy-offset", Math.round(-p * (mobile ? 8 : 24)) + "px");
-      hero.style.setProperty("--orbit-drift", Math.round(-p * (mobile ? 34 : 62)) + "px");
+      hero.style.setProperty("--hero-scale", (1.02 + p * (mobile ? .23 : .28)).toFixed(3));
+      hero.style.setProperty("--hero-y", Math.round(p * (mobile ? 54 : 38)) + "px");
+      hero.style.setProperty("--hero-copy-offset", Math.round(-p * (mobile ? 23 : 26)) + "px");
+      hero.style.setProperty("--orbit-drift", Math.round(-p * (mobile ? 76 : 70)) + "px");
       hero.style.setProperty("--orbit-tilt", (p * 12).toFixed(1) + "deg");
+      hero.style.setProperty("--meteor-scroll-y", (-p * (mobile ? 88 : 72)).toFixed(1) + "px");
+      hero.style.setProperty("--meteor-scroll-turn", (p * (mobile ? 16 : 12)).toFixed(1) + "deg");
     };
     const queue = () => { if (visible && !frame && !reduce.matches) frame = requestAnimationFrame(paint); };
     if ("IntersectionObserver" in window) {
