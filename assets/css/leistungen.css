@@ -533,3 +533,224 @@ body:has(.atelier) .quick{display:none}
   .chapter::after {transform:none;box-shadow:none;background:none}
   .motion-story span.appear {animation:none}
 }
+
+/* Kupferflug: art stays readable under the copy; foreground and sky move independently. */
+.atelier-hero--meteor {
+  --meteor-scroll-y:0px;--meteor-scroll-turn:0deg;--orbit-metal:#c78a6a;
+  overflow:hidden;
+}
+.meteor-sky {
+  position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  transform:translateY(var(--meteor-scroll-y));
+}
+.meteor-track {
+  position:absolute;width:0;height:0;
+  top:var(--line-y);left:var(--line-x);transform:rotate(var(--flight-angle));
+}
+.meteor-track--one{--line-x:22%;--line-y:16%;--flight-angle:21deg;--fly:clamp(290px,66vw,920px);--tail:clamp(105px,19vw,270px);--start:.14s;--duration:1.04s}
+.meteor-track--two{--line-x:36%;--line-y:9%;--flight-angle:37deg;--fly:clamp(340px,59vw,950px);--tail:clamp(97px,17vw,235px);--start:1.17s;--duration:1.22s}
+.meteor-track--three{--line-x:50%;--line-y:25%;--flight-angle:13deg;--fly:clamp(235px,54vw,800px);--tail:clamp(82px,13vw,192px);--start:2.41s;--duration:1.12s}
+.meteor-track i {
+  display:block;position:absolute;top:-1px;left:0;width:var(--tail);height:2px;
+  opacity:0;color:#ffd2b6;
+  background:linear-gradient(90deg,transparent 0%,#a6533824 17%,#d7835f 77%,#ffdec6 98%);
+  transform-origin:right center;border-radius:100%;
+  filter:drop-shadow(0 0 4px #db875f) drop-shadow(0 0 12px #a6523a);
+}
+.meteor-track i::after {
+  content:"";position:absolute;inset:-1px 0 auto auto;width:4px;height:4px;border-radius:50%;
+  background:#ffe5d4;box-shadow:0 0 7px 3px #efa1779e;
+}
+.meteor-arc {
+  position:absolute;width:min(55vw,900px);aspect-ratio:1.55;top:51%;right:-4%;
+  border:1px solid #d88d6958;border-top-color:transparent;border-left-color:#d88d6925;border-radius:50%;
+  transform:rotate(calc(-20deg + var(--meteor-scroll-turn)));
+  box-shadow:0 19px 25px -28px #d3835c;
+}
+.meteor-arc--outer {
+  width:min(66vw,1090px);top:47%;right:-9%;opacity:.60;
+  transform:rotate(calc(-28deg + var(--meteor-scroll-turn)));
+}
+.orbit-cue {
+  position:absolute;bottom:2.65rem;left:var(--pad);display:inline-flex;align-items:center;gap:.65rem;
+  color:#edc0a6;text-decoration:none;letter-spacing:.12em;text-transform:uppercase;
+  font-size:.65rem;min-height:44px;
+}
+.orbit-cue span {
+  width:1px;height:22px;display:inline-block;background:linear-gradient(transparent,#f4c0a0);
+  box-shadow:0 0 10px #d7865e;transform-origin:top;
+}
+.orbit-cue:hover{color:#ffe7d7}
+.orbit-cue:focus-visible{outline-color:#ecc3ac}
+@media (prefers-reduced-motion:no-preference) {
+  .meteor-track i {animation:meteor-flight var(--duration) cubic-bezier(.36,.1,.46,1) var(--start) 1 both}
+  .atelier-hero--meteor .atelier-hero-art {animation:meteor-arrive 1.65s cubic-bezier(.22,.75,.32,1) 1 both}
+  .orbit-cue span {animation:meteor-cue 1.85s .55s 2 both}
+  @keyframes meteor-flight {
+    0% {opacity:0;transform:translateX(calc(-.76 * var(--tail))) scaleX(.20)}
+    16% {opacity:.94}
+    48% {opacity:1;transform:translateX(calc(.42 * var(--fly))) scaleX(1)}
+    78% {opacity:.77}
+    100% {opacity:0;transform:translateX(var(--fly)) scaleX(.57)}
+  }
+  @keyframes meteor-arrive {
+    from{transform:translateY(17px) scale(1.075);opacity:.83}
+    to{transform:none;opacity:1}
+  }
+  @keyframes meteor-cue {0%,100%{transform:scaleY(1)}50%{transform:scaleY(.55)}}
+}
+
+/* Four independent chapter scenes: ignition, constellation, flight, orbit. */
+.orbit-story {
+  background:
+    radial-gradient(1.2px 1.2px at 11% 11%,#f4af8599 50%,transparent 100%),
+    radial-gradient(1.5px 1.5px at 92% 39%,#ffcdb296 50%,transparent 100%),
+    radial-gradient(1px 1px at 81% 51%,#e09a747a 50%,transparent 100%),
+    radial-gradient(1.2px 1.2px at 16% 79%,#f7b38680 50%,transparent 100%),
+    radial-gradient(ellipse at 2% 26%,#3d21373b,transparent 39%),
+    radial-gradient(ellipse at 98% 77%,#482b4249,transparent 43%),linear-gradient(180deg,#0a0b11,#18121d);
+}
+.chapter-index span{box-shadow:inset 0 0 15px #d2875421,0 0 15px #d4825421}
+.chapter-media .visual-surface::after {
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  border-radius:inherit;box-shadow:inset 0 0 57px #08080d58;
+  background:radial-gradient(ellipse at var(--light-x,88%) var(--light-y,0%),#f2a27024,transparent 55%);
+}
+#kompakt .chapter-visual{--light-x:91%;--light-y:60%;border-color:#b27352a8}
+#praesenz .chapter-visual{--light-x:4%;--light-y:12%;border-color:#ba7b60bd}
+#praesenz .story-pages::before {
+  content:"";position:absolute;left:8%;right:8%;top:-1px;height:1px;
+  background:linear-gradient(90deg,transparent,#e89a70,#ffe1c9,#c87553,transparent);
+  box-shadow:0 0 10px #d2845f;
+}
+#dynamik .chapter-visual{--light-x:54%;--light-y:100%}
+#dynamik .chapter-visual::after{
+  background:linear-gradient(131deg,transparent 44%,#e3986911 48%,#edbb9438 50%,transparent 55%);
+  transform:translateX(calc(-88% + 180% * var(--flow-beam,0)));
+}
+#erlebnis-3d .visual-surface{--light-x:7%;--light-y:100%;border-color:#d09a7eb5;box-shadow:0 20px 60px #08070dbb,0 0 30px #b9755426}
+#erlebnis-3d .visual-surface:has(.is-live)::after{display:none}
+
+/* Three symbols reflect scope; preserve one row, disclosure, and direct comparison. */
+.plans .plan-tile {
+  grid-template-rows:auto auto auto 1fr auto;
+  background:
+    radial-gradient(1px 1px at 84% 21%,#edba9dd4 50%,transparent 100%),
+    radial-gradient(1.8px 1.8px at 90% 11%,#f9c9adcb 50%,transparent 100%),
+    radial-gradient(1.2px 1.2px at 73% 10%,#e9ad889c 50%,transparent 100%),
+    radial-gradient(1px 1px at 94% 31%,#f9c9ad9c 50%,transparent 100%),
+    radial-gradient(ellipse at var(--card-sky,12%) 0%,#9f54484d,transparent 64%),linear-gradient(148deg,#251b26,#101116 80%);
+}
+.plans .plan:nth-child(2){--card-sky:56%}
+.plans .plan:nth-child(3){--card-sky:93%}
+.plans .plan-tile:is(:hover,[aria-expanded=true]) {border-color:#f0bb9b;box-shadow:0 0 29px -5px #c78464,inset 0 0 22px #9f6b503d}
+.plan-sigil {
+  display:block;position:relative;width:2.15rem;height:1.25rem;
+  color:#f0ae8d;opacity:.92;
+}
+.plan-sigil::before,.plan-sigil::after {
+  content:"";position:absolute;inset:18% 0 12%;border:1px solid #dd9272b8;border-radius:50%;
+  transform:rotate(-25deg);
+}
+.plan-sigil::after{display:none;transform:rotate(32deg) scale(.92)}
+.plan-sigil i {
+  position:absolute;inset:calc(50% - 2px) auto auto calc(50% - 2px);
+  width:4px;height:4px;border-radius:50%;background:#ffe0cb;box-shadow:0 0 10px 2px #e79266a5;
+}
+.plan-sigil--core::before{inset:2% 23%;transform:rotate(-12deg)}
+.plan-sigil--service::after,.plan-sigil--focus::after{display:block}
+.plan-sigil--focus::before{transform:rotate(-37deg) scale(1.07)}
+.plan-sigil--focus i::after {
+  content:"";position:absolute;top:-5px;left:14px;width:3px;height:3px;border-radius:50%;
+  background:#ffd0ad;box-shadow:0 0 7px 2px #d9895e;
+}
+.plan-more{
+  background:radial-gradient(ellipse at var(--plan-edge,7%) 0%,#fff5ed,transparent 71%),linear-gradient(109deg,#eee0d5,#e8d6ca);
+}
+.plan-compare thead {background:linear-gradient(110deg,#35222b,#18141d);color:#fae3d3}
+
+@media(max-width:720px){
+  .atelier-hero--meteor {
+    display:block;padding:0;min-height:max(635px,min(870px,100svh));isolation:isolate;
+    background:radial-gradient(ellipse at 72% 54%,#2b172d 0%,#150e1c 75%,#0a0b11 100%);
+  }
+  .atelier-hero--meteor .atelier-hero-art {
+    position:absolute;inset:0;height:auto;margin:0;width:auto;
+    background:radial-gradient(ellipse at 63% 45%,#1d1223,transparent 71%);
+  }
+  .atelier-hero--meteor .atelier-hero-art img {
+    position:absolute;left:-12%;bottom:clamp(36px,6svh,79px);
+    width:124%;max-width:none;height:auto;aspect-ratio:1;object-fit:fill;
+    transform-origin:54% 60%;
+  }
+  .atelier-hero--meteor .atelier-hero-art::after {
+    background:linear-gradient(180deg,#0a0b11 1%,#0a0b11bc 26%,#0a0b115e 46%,transparent 72%,#0a0b11 100%),
+      linear-gradient(90deg,#0a0b1169,transparent 79%);
+  }
+  .atelier-hero--meteor .atelier-hero-inner {
+    align-items:flex-start;padding-top:clamp(5.7rem,13.4svh,7.25rem);padding-bottom:4.7rem;
+  }
+  .atelier-hero--meteor .atelier-hero-inner .intro-text {max-width:32ch}
+  .atelier-hero--meteor h1 {margin:.61rem 0 .76rem;text-shadow:0 4px 24px #100a12}
+  .atelier-hero--meteor .atelier-actions {display:flex;gap:.4rem .55rem;margin-top:.82rem}
+  .atelier-hero--meteor .atelier-actions .btn {padding:.58rem .82rem;font-size:.80rem}
+  .atelier-hero--meteor .hero-light {inset:0;height:auto}
+  .meteor-track--one{--line-x:-10%;--line-y:22%;--flight-angle:32deg}
+  .meteor-track--two{--line-x:24%;--line-y:10%;--flight-angle:60deg}
+  .meteor-track--three{--line-x:-6%;--line-y:52%;--flight-angle:13deg}
+  .meteor-arc{width:93%;right:-12%;top:60%}
+  .meteor-arc--outer{width:116%;right:-17%;top:56%}
+  .orbit-cue{bottom:.8rem}
+  .plan-sigil{width:1.85rem;height:1.05rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .meteor-track{display:none}
+  .meteor-sky,.meteor-arc,.meteor-arc--outer{transform:none}
+  #dynamik .chapter-visual::after{transform:none;background:none}
+  .plans .plan-tile{transition:none}
+}
+
+/* Each chapter gets a distinct viewfinder without replacing its real controls. */
+#kompakt .chapter-visual::before {
+  content:"";position:absolute;z-index:2;inset:10% 6% 12% 64%;border-radius:50%;
+  border:1px solid #fac4a153;border-left-color:transparent;
+  transform:rotate(24deg);pointer-events:none;box-shadow:0 10px 24px -24px #f1a37a;
+}
+#praesenz .story-pages {
+  inset:auto 5% 6%;border:1px solid #b77c65b8;border-radius:12px;
+  background:linear-gradient(115deg,#231822ee,#101018ef);
+}
+#praesenz .story-pages span {
+  position:relative;padding-inline:.1rem;
+}
+#praesenz .story-pages span::before {
+  content:"";position:absolute;left:2px;top:-2px;width:4px;height:4px;
+  border-radius:50%;background:#ffe5cb;box-shadow:0 0 7px 2px #e49268;
+}
+#dynamik .motion-story{border-left:1px solid #e6a180;border-radius:0 12px 12px 0}
+#erlebnis-3d .visual-surface::before {
+  content:"";position:absolute;z-index:2;inset:6%;border:1px solid #d5987a43;border-radius:50%;
+  pointer-events:none;transform:rotate(-18deg) scaleX(.86);box-shadow:0 0 30px #be775520;
+}
+#erlebnis-3d .visual-surface:has(.is-live)::before{display:none}
+.chapter-media .stage-controls .stage-buttons button:focus-visible {outline-color:#f6bf9e}
+
+/* Dusk around the monthly constellation; opened details and comparison stay easy to scan. */
+.atelier .plans-sec{
+  background:
+    radial-gradient(1.7px 1.7px at 85% 13%,#eac0a6c4 48%,transparent 100%),
+    radial-gradient(1.2px 1.2px at 78% 9%,#f1ae91ab 48%,transparent 100%),
+    radial-gradient(1.5px 1.5px at 14% 64%,#efb18f8a 48%,transparent 100%),
+    radial-gradient(1.2px 1.2px at 41% 8%,#d6977ba1 48%,transparent 100%),
+    radial-gradient(ellipse at 63% 11%,#873c453d,transparent 58%),
+    radial-gradient(ellipse at 6% 92%,#4b294659,transparent 59%),#14111b;
+  color:#f3ede6;
+}
+.plans-sec :is(.eyebrow,.plan-compare .plan-kicker){color:#ecb99e}
+.plans-sec .klar-head p,.plans-sec .plan-note,.plans-sec .plan-rules li {color:#ecd1c3}
+.plans-sec .klar-head a,.plans-sec .plan-rules li::before{color:#f5c2a8}
+.plans-sec :focus-visible{outline-color:#f4bd99}
+.plans-sec .plan-more{color:#261a18}
+.plans-sec .plan-more :focus-visible{outline-color:#9c4a26}
+.plans-sec .plan-compare table{background:#f4e9e1;color:#291e1a}
+.plans-sec .plan-rules{border-color:#79584f}

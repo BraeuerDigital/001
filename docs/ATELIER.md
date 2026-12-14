@@ -4,6 +4,10 @@
 
 Die Designstudie Orbit ersetzt das bisherige Möbelmotiv: Ein dunkler, kupfergeäderter Kern schwebt zwischen unterschiedlich geneigten Kupferbahnen. Der Himmel liegt in mehreren Tiefen, damit Sterne und Nebel beim Scrollen unterschiedlich schnell ziehen. Die Seite führt vom ersten Blick über die verschiedenen Leistungsstufen bis zum frei drehbaren Objekt. Die bestehende Bräuer.Digital-Typografie, die Kupfer-Buttons, alle Preise sowie die drei Monatskarten und ihr Vergleich bleiben erhalten.
 
+## Kupferflug
+
+Im mobilen Hero liegt Orbit schon im ersten Bildschirm hinter der Typografie. Drei einmalige Kupferspuren und eine kurze Kamerabewegung sind rein in CSS animiert. Beim ersten Scroll bewegen sich Bild, Text und Sternenschicht unterschiedlich weit. Wer reduzierte Bewegung nutzt, sieht dasselbe Motiv ohne diese Effekte. Die Kapitel behalten den wechselnden Aufbau, erhalten aber unterschiedliche Lichtakzente. Die drei Monatskarten bilden eine kleine Konstellation; jedes Paket hat ein eigenes dekoratives Symbol.
+
 ## Bewegung und Bedienbarkeit
 
 - Kompakt, Präsenz, Dynamik und 3D-Erlebnis haben je eine eigene Bildfläche und einen eigenen Kontaktlink. Auf breiten Viewports wechseln Bild und Text ihre Seite. Auf kleinen Viewports steht zuerst der Text und direkt darunter das Bild; die DOM- und Tab-Reihenfolge bleiben überall gleich.
