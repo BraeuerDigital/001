@@ -154,7 +154,7 @@
         start.disabled = true;
         status.textContent = "3D-Szene wird geladen …";
         try {
-          const { mountScene } = await import("./atelier-model.js?v=signatur-1");
+          const { mountScene } = await import("./atelier-model.js?v=stuhl-2");
           viewer = await mountScene(host, stage, fallback);
           stage.classList.add("is-live");
           start.hidden = true;

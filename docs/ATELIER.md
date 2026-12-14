@@ -14,11 +14,12 @@ Die Leistungsseite trennt einmalige Website-Erstellung von Hosting und Betreuung
 
 ## Technik
 
-Die WebP-Bilder unter assets/img/signatur werden lokal ausgeliefert. Das Möbelmodell und die drei ergänzenden Ansichten werden aus dem gleichen Blender-Modell erzeugt:
+Die WebP-Bilder unter assets/img/signatur werden lokal ausgeliefert. Das Möbelmodell und die drei ergänzenden Ansichten verwenden dieselbe Geometrie, in der Astra-Überarbeitung mit sich verjüngenden Beinen, Sitznaht, Holzmaserung und aufgesetzter Kupferverbindung. Sie werden aus dem gleichen Blender-Modell erzeugt:
 
 ```bash
 blender -b -t 5 -P scripts/signatur/studio-stuhl.py -- /tmp/bd-signatur
+python scripts/signatur/publish-stuhl.py /tmp/bd-signatur/studio-stuhl.glb assets/img/signatur
 (cd scripts/atelier && npm install && ./node_modules/.bin/esbuild model.mjs --bundle --format=esm --minify --outfile=../../assets/js/atelier-model.js)
 ```
 
-Der Browser benötigt keine externen Bilder, Skripte oder Dienste. Die Tests verifizieren Inhalte, Preise, CTA-Gestaltung, Tastatur, 3D-Fallback und Scroll-Bewegung auf Desktop und Mobilgeräten.
+Die drei Texturen (Dateien mit Präfix stuhl-2-) werden beim Beispielklick vom gleichen Host geladen; die bestehende Content Security Policy benötigt keine Blob-Ausnahme. Der Browser benötigt keine externen Bilder, Skripte oder Dienste. Die Tests verifizieren Inhalte, Preise, CTA-Gestaltung, Tastatur, 3D-Fallback und Scroll-Bewegung auf Desktop und Mobilgeräten.

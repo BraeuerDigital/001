@@ -195,6 +195,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await page.click(".d3-start");
   await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
   check(await page.locator("#d3-stage canvas").count() === 1, "3D-Szene (WebGL) nach Klick geladen");
+  const textures = await page.evaluate(() => performance.getEntriesByType("resource").filter(e => /\/stuhl-2-(holz\.jpg|leder\.jpg|schatten\.png)$/.test(e.name) && e.responseStatus === 200 && new URL(e.name).origin === location.origin).length);
+  check(textures === 3, "3D: Holz, Leder und Kontaktschatten werden unter der bestehenden CSP lokal geladen");
   check(await az(page) === 0, "3D startet in der Grundansicht");
   await page.focus("#d3-stage canvas");
   await page.keyboard.press("ArrowRight");
@@ -209,11 +211,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   check(await azIs(page, 23), `Button „Rechts drehen“ (${await az(page)}°)`);
   await page.click('.d3-controls [data-act="reset"]');
   check(await azIs(page, 0), "Button „Zurücksetzen“");
-  const box = await page.locator("#d3-stage canvas").boundingBox();
-  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-  await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 8 }); await page.mouse.up();
-  await page.waitForTimeout(1500);
-  check(await az(page) !== 0, `Maus: Ziehen dreht die Skulptur (${await az(page)}°)`);
+  const canvas = page.locator("#d3-stage canvas");
+  // Reset is below the canvas and may have scrolled its center off-screen.
+  // Place the drag start in the unobstructed viewport, not under the header.
+  await canvas.evaluate(e => e.scrollIntoView({block:"center",behavior:"instant"}));
+  const box = await canvas.boundingBox();
+  const x = box.x + box.width * .42, y = box.y + box.height * .45;
+  check(await canvas.evaluate((e,{x,y}) => document.elementFromPoint(x,y) === e,{x,y}), "Maus: Ziehpunkt trifft die sichtbare Leinwand");
+  await page.mouse.move(x, y);
+  await page.mouse.down(); await page.mouse.move(x + box.width * .24, y, {steps: 8}); await page.mouse.up();
+  const mouseTurn = await page.waitForFunction(() => Number(document.querySelector("#d3-stage").dataset.az) > 10, null, {timeout:8000}).then(() => true, () => false);
+  check(mouseTurn, `Maus: Ziehen dreht den Stuhl sichtbar (${await az(page)}°)`);
   await page.click('.d3-controls [data-act="out"]');
   check(await page.waitForFunction(() => Number(document.querySelector("#d3-stage").dataset.zoom) > 6.7).then(() => true, () => false), "Button verkleinert die Skulptur");
   check((await page.textContent(".d3-status")).includes("Ziehen zum Drehen"), "Bedienung wird als Live-Status angekündigt");
@@ -440,6 +448,12 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     check((await table.boundingBox()).width <= width && await table.evaluate(t => t.scrollWidth <= t.clientWidth + 1) && (await table.locator("thead th").allTextContents()).join(" ") === "Leistung Core Service Focus", `${width}px: alle Vergleichsspalten ohne Wischen`);
     check(await p.locator(".plan-more:visible").count() === 0, `${width}px: alle Details starten geschlossen`);
     const service = selectors.nth(1);
+    const restGlow = await service.evaluate(e => getComputedStyle(e).boxShadow);
+    if (!isMobile) {
+      await service.hover();
+      check(await p.waitForFunction(shadow => getComputedStyle(document.querySelector("#service .plan-tile")).boxShadow !== shadow, restGlow, {timeout:3000}).then(() => true, () => false), "Desktop: Kupfer-Glow reagiert sichtbar auf Hover");
+      await p.mouse.move(0,0);
+    }
     const focus = selectors.nth(2);
     const trigger = async (control) => isMobile ? control.tap() : control.press("Enter");
     await trigger(service);

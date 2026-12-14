@@ -78,7 +78,7 @@ export async function mountScene(host, stage, fail) {
     env.dispose();renderer.dispose();canvas.remove();
   }
   try {
-    const model = await new GLTFLoader().loadAsync(new URL("../img/signatur/studio-stuhl.glb",import.meta.url).href);
+    const model = await new GLTFLoader().loadAsync(new URL("../img/signatur/studio-stuhl.glb?v=stuhl-2",import.meta.url).href);
     turn.add(model.scene);
     host.append(canvas);
     observer = new ResizeObserver(redraw);

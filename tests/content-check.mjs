@@ -98,6 +98,7 @@ check(L.includes('id="dynamik-demo"') && (L.match(/data-motion="[1-3]"/g) || [])
 check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
 for (const n of ["studio", "studio-1080", "studio-mobil", "stuhl-foto", "stuhl-vorn", "stuhl-hinten", "stuhl-detail"]) check(existsSync(ROOT + "assets/img/signatur/" + n + ".webp"), "Neue Designstudie lokal: " + n);
 check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/signatur/studio-stuhl.glb"), "WebGL-Bundle und eigenes Möbelmodell werden lokal bereitgestellt");
+for (const texture of ["stuhl-2-holz.jpg", "stuhl-2-leder.jpg", "stuhl-2-schatten.png"]) check(existsSync(ROOT + "assets/img/signatur/" + texture), "WebGL-Textur lokal: " + texture);
 check(!/assets\/img\/atelier\//.test(L) && !/Raumlinie Nº|Rauchglas|Kupferskulptur|Kupferguss/.test(L), "Keine der alten Skulptur- oder Sockelansichten ist eingebunden");
 check(/id="core"[\s\S]*?class="btn ghost" href="kontakt\.html\?paket=core/.test(L) && /class="atelier-actions"><a class="btn"/.test(L), "Anfrage-Schaltflächen nutzen die unveränderten Startseiten-Klassen");
 check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L), "keine externen Einbettungen");
