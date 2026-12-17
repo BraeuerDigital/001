@@ -87,7 +87,7 @@ for (const [i, id] of offerIds.entries()) {
   const art = [...web.matchAll(/<article class="chapter([^"]*)" id="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)].find((m) => m[2] === id);
   check(art?.[3]?.includes(`<h3 id="angebot-${id}">${name}</h3>`) && art[1].includes("flow-reverse") === (i % 2 === 1), `${name}: eigenes Kapitel, Spalten seitenversetzt`);
   check(art && /class="o-for chapter-hook"/.test(art[3]) && /class="o-diff chapter-scope"/.test(art[3]) && /<details class="acc o-more">/.test(art[3]), `${name}: Einstieg und Details erst auf Wunsch`);
-  check(art && /<figure class="chapter-media flow-side">/.test(art[3]) && art[3].includes(`kontakt.html?paket=${id === "erlebnis-3d" ? "3d" : id}#contact-form`), `${name}: eigene Vorschau und Kontaktübergabe`);
+  check(art && /<div class="chapter-details flow-side">/.test(art[3]) && art[3].includes(`kontakt.html?paket=${id === "erlebnis-3d" ? "3d" : id}#contact-form`), `${name}: eigener Leistungsumfang und Kontaktübergabe`);
 }
 for (const must of ["bis zu sechs Inhaltsabschnitten", "Eine gebündelte Korrekturrunde", "Bis zu sechs Inhaltsseiten mit Navigation", "Einfaches Anfrageformular", "Zwei gebündelte Korrekturrunden", "Standard für Betriebe mit mehreren Leistungen", "Bis zu drei individuell geplante Animationssequenzen oder Interaktionen", "Normale Hover-Effekte zählen nicht", "individuell kalkuliert", "mit statischer Alternative", "Individuelle Modellierung, weitere Szenen und Konfiguratoren", "Konzeption", "Individuelles, responsives Design", "Einpflegen gelieferter Texte und Bilder", "SEO-Grundlagen", "Funktionsprüfung und Livegang", "Komplette Texterstellung", "Aufwendige Bildbearbeitung", "Buchungssysteme und Shops", "Andere Sonderfunktionen", "individuelles Angebot"]) {
   check(visible(web).includes(must), `Website-Angebote: „${must}“`);
@@ -95,9 +95,8 @@ for (const must of ["bis zu sechs Inhaltsabschnitten", "Eine gebündelte Korrekt
 check(!/\d\s*(?:&nbsp;)?€/.test(web), "keine erfundenen Projektpreise bei den Website-Angeboten");
 check(lv.includes("Du entscheidest, wo deine Website läuft. Ich kann sie für dich hosten. Wenn du sie lieber selbst bereitstellst, bekommst du den Quellcode und ich helfe dir bei der Einrichtung. Dann brauchst du bei mir kein Hosting-Paket."), "Bereitstellung: Text wie vorgegeben");
 check(L.indexOf('id="bereitstellung"') < L.indexOf('id="monatlich"') && !/€/.test(section(L, "bereitstellung")), "Bereitstellung steht vor den Monatsangeboten und ohne Preis");
-const d3 = web.match(/id="erlebnis-3d"[\s\S]*?<\/article>/)?.[0] || "";
-check(d3.includes('id="immersive-3d"') && d3.includes('<p class="d3-line">Immersive 3D') && d3.includes('class="demo-badge">Demo'), "Orbit-3D-Demo im eigenen Kapitel, klar als Demo gekennzeichnet");
-check(web.match(/id="dynamik"[\s\S]*?<\/article>/)?.[0].includes('id="dynamik-demo"') && (L.match(/data-motion="[1-3]"/g) || []).length === 3, "Dynamik-Demo enthält drei interaktive Stationen im eigenen Kapitel");
+check(!/class="(?:d3-frame|motion-panel|chapter-media|finale-orbit|flight-route)|assets\/img\/kosmos\/|ORBIT ·|Glühenden Kern/i.test(L), "Keine Orbit-Vorschauen, Flugbahn oder Abschlusskugel eingebunden");
+check(["immersive-3d","dynamik-demo"].every(id => leistungenIds.has(id)), "Frühere Demo-Anker bleiben bei den Paketen erreichbar");
 check(["kapitel-kompakt","kapitel-praesenz","kapitel-dynamik","kapitel-3d","offer-preview"].every(id => leistungenIds.has(id)), "bisherige Kapitel- und Vorschauanker erhalten");
 check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
 for (const n of ["horizont", "horizont-1080", "horizont-mobil", "ursprung", "orbit-vorn", "orbit-seite", "orbit-kern", "orbit-himmel"]) check(existsSync(ROOT + "assets/img/kosmos/" + n + ".webp"), "Orbit-Designstudie lokal: " + n);

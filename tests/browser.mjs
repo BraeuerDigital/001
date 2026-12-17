@@ -192,7 +192,7 @@ for (const width of [320,390]) {
   const p=await c.newPage();
   await p.goto(BASE+"/leistungen.html#websites",{waitUntil:"domcontentloaded"});
   const nav=p.locator(".chapter-nav");
-  const sectionLabels=p.locator(".chapter-nav a,.chapter-index,.chapter-media figcaption,.story-pages span,.atelier .eyebrow");
+  const sectionLabels=p.locator(".chapter-nav a,.chapter-index,.chapter-details figcaption,.story-pages span,.atelier .eyebrow");
   check(!((await sectionLabels.allTextContents()).some(text=>/\b0[1-9]\b|\b[1-9]\s*\/\s*[1-9]\b/.test(text))), width+"px: Paketwahl, Kapitel und Demos ohne Gliederungsnummern");
   const clues = {"kompakt":"Alles auf einer Seite","praesenz":"Eigene Unterseiten","dynamik":"Animation & Interaktion","erlebnis-3d":"Drehbares 3D-Modell"};
   for (const [id,label] of Object.entries(clues)){
@@ -202,47 +202,33 @@ for (const width of [320,390]) {
   await nav.locator('[href="#praesenz"]').tap();
   check(new URL(p.url()).hash==="#praesenz" && (await p.locator('#praesenz .chapter-scope').textContent()).includes("eigene Seite für Workshops"), width+"px: Präsenz führt zur eigenen Unterseite");
   await nav.locator('[href="#erlebnis-3d"]').tap();
-  check(new URL(p.url()).hash==="#erlebnis-3d" && await p.locator('#erlebnis-3d .d3-start').isVisible(), width+"px: 3D-Erlebnis führt zum drehbaren Modell");
+  check(new URL(p.url()).hash==="#erlebnis-3d" && await p.locator('#erlebnis-3d .chapter-scope').isVisible(), width+"px: 3D-Erlebnis führt zum beschriebenen 3D-Angebot");
   await c.close();
 }
 
-// The route crosses the whole page and follows both scroll directions.
+// Die entfernten Motive werden weder gerendert noch geladen.
 for (const width of [390,1440]) {
-  const ctx=await browser.newContext({viewport:{width,height:820}});
-  const p=await ctx.newPage();
+  const c=await browser.newContext({viewport:{width,height:820}});
+  const p=await c.newPage();
+  const old = [];
+  p.on("request", r => {if (/assets\/img\/kosmos|atelier-model\.js/.test(r.url())) old.push(r.url());});
   await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  await p.locator('[data-flight-ready="true"]').waitFor();
-  const route=p.locator(".flight-route");
-  const count=await route.locator(".flight-stations circle").count();
-  check(count===9, width+"px: Kupferbahn verbindet neun Stationen bis zum Kontakt");
-  const center=async id=>p.evaluate(id=>scrollTo({top:document.querySelector(id).getBoundingClientRect().top+scrollY-220,behavior:"instant"}),id);
-  const marker=async()=>route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-y")));
-  await center("#kompakt");
-  await p.waitForFunction(()=>getComputedStyle(document.querySelector(".flight-probe")).opacity==="1");
-  const first=await marker();
-  await center("#faq");
-  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))>a+500,first);
-  const last=await marker();
-  await center("#dynamik");
-  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))<a-500,last);
-  check(last>await marker() && await marker()>first,width+"px: Flugpunkt folgt nativem Scrollen vorwärts und rückwärts");
-  if (width===390) {
-    check(await route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-x"))<18),"Mobil: Kupferfaden bleibt außerhalb des Texts");
-    await p.emulateMedia({reducedMotion:"reduce"});
-    check(!await route.locator(".flight-map--lit").isVisible() && !await route.locator(".flight-probe").isVisible(),"Reduzierte Bewegung: nur die statische Flugbahn bleibt sichtbar");
+  for(const id of ["#kompakt","#praesenz","#dynamik","#erlebnis-3d","#projektstart"]){
+    await p.locator(id).scrollIntoViewIfNeeded();
+    check(await p.locator(id).isVisible(), width+"px: Abschnitt bleibt erreichbar: "+id);
   }
-  await ctx.close();
+  check(await p.locator(".flight-route,.finale-orbit,.chapter-media,.motion-panel,.d3-start").count()===0, width+"px: Keine Planeten, Flugbahn oder Abschlusskugel");
+  check(old.length===0, width+"px: Keine entfernten Bild- oder 3D-Ressourcen geladen");
+  check(await p.locator('#projektstart a[href="kontakt.html#contact-form"]').isVisible(), width+"px: Projektanfrage bleibt erhalten");
+  await c.close();
 }
 
-// Leistungsseite: Angebotswahl, Details, Dynamik-Demo, 3D-Demo (Maus, Touch, Tastatur, ohne WebGL), alte Sprungmarken, Kontaktübergabe
+// Leistungsseite: Angebotswahl, Details, alte Sprungmarken und Kontaktübergabe
 {
   console.log("== Leistungsseite");
-  const az = (page) => page.getAttribute("#d3-stage", "data-az").then(Number);
-  // Wartet, bis die Kamera einen Winkel erreicht hat (langsame CI-Rechner rendern mit wenigen Bildern pro Sekunde)
-  const azIs = (page, v) => page.waitForFunction((v) => document.querySelector("#d3-stage").dataset.az === String(v), v, { timeout: 8000 }).then(() => true, () => false);
   const errorsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(x.message)); page.on("console", (m) => { if (m.type() === "error") e.push(m.text()); }); return e; };
 
-  // Desktop: Angebote, Details, Dynamik, 3D mit Maus und Tastatur
+  // Desktop: Angebote und Details mit Maus und Tastatur
   const desk = await browser.newContext({ viewport: VIEWPORTS.desktop });
   let page = await desk.newPage();
   let errs = errorsOf(page);
@@ -251,14 +237,9 @@ for (const width of [390,1440]) {
   for (const [index, key] of ["kompakt", "praesenz", "dynamik", "erlebnis-3d"].entries()) {
     const offer = page.locator("#" + key);
     const copy = await offer.locator(".chapter-copy").boundingBox();
-    const media = await offer.locator(".chapter-media").boundingBox();
-    check(copy && media && (index % 2 ? media.x < copy.x : copy.x < media.x), `Desktop: ${key} hat die richtige Bildseite`);
-    await offer.locator(".chapter-media").scrollIntoViewIfNeeded();
-    const previews = await page.waitForFunction((id) => {
-      const images = [...document.querySelectorAll(`#${id} .chapter-media img`)];
-      return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0);
-    }, key, { timeout: 10000 }).then(() => true, () => false);
-    check(previews, `${key}: alle zugehörigen Renderings vollständig geladen`);
+    const media = await offer.locator(".chapter-details").boundingBox();
+    check(copy && media && (index % 2 ? media.x < copy.x : copy.x < media.x), `Desktop: ${key} hat die richtige Detailseite`);
+    check(await offer.locator(".chapter-details .chapter-cta").isVisible(), `${key}: Anfrageweg im Leistungsumfang sichtbar`);
   }
   await page.locator('.chapter-nav a[href="#kompakt"]').press("Enter");
   await page.waitForURL(/#kompakt$/);
@@ -267,63 +248,12 @@ for (const width of [390,1440]) {
   await det.focus(); await page.keyboard.press("Enter");
   check(await page.locator("#dynamik .o-more").evaluate((d) => d.open), "Details eines Angebots per Tastatur aufklappbar");
 
-  // Beide Demos gehören zu ihren Kapiteln; die Steuerung bleibt tastaturbedienbar.
-  check(await page.locator("#dynamik #dynamik-demo").isVisible() && await page.locator("#dynamik .motion-controls").isVisible(), "Dynamik zeigt die bedienbare Sequenz im eigenen Kapitel");
-  await page.locator('[data-motion="2"]').focus();
-  await page.keyboard.press("Enter");
-  check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.getAttribute('[data-motion="2"]', "aria-pressed") === "true", "Seitliche Perspektive per Tastatur wählbar");
-  check((await page.textContent(".motion-status")).includes("Perspektive"), "Perspektivwechsel wird angesagt");
-  await page.click('[data-motion="3"]');
-  check(await page.getAttribute("#dynamik-demo", "data-step") === "3" && (await page.textContent(".motion-story span")) === "Kern", "Kern-Perspektive per Maus wählbar");
-  check(await page.locator("#erlebnis-3d #immersive-3d").isVisible(), "Orbit hat ein eigenständiges 3D-Kapitel");
-
-  // 3D: erst auf Klick laden
-  check(await page.locator("#d3-stage canvas").count() === 0 && await page.locator(".d3-poster").isVisible(), "3D lädt nicht automatisch, Standbild sichtbar");
-  const jsBefore = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /atelier-model\.js|orbit\.glb/.test(r.name)));
-  check(!jsBefore, "3D-Skript wird vor dem Klick nicht geladen");
-  await page.click(".d3-start");
-  await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
-  check(await page.locator("#d3-stage canvas").count() === 1, "3D-Szene (WebGL) nach Klick geladen");
-  const asset = await page.evaluate(() => performance.getEntriesByType("resource").find((e) => new URL(e.name).pathname.endsWith("/kosmos/orbit.glb")));
-  check(asset?.responseStatus === 200 && new URL(asset.name).origin === new URL(BASE).origin, "3D: Orbit-Modell wird unter der bestehenden CSP lokal geladen");
-  check((await page.locator("#d3-stage canvas").getAttribute("aria-label")).includes("Lichtskulptur Orbit"), "Beschriftung des neuen Orbit-Modells");
-  check(await az(page) === 0, "3D startet in der Grundansicht");
-  await page.focus("#d3-stage canvas");
-  await page.keyboard.press("ArrowRight");
-  check(await azIs(page, 23), `Tastatur: Pfeil rechts dreht (${await az(page)}°)`);
-  const z0 = Number(await page.getAttribute("#d3-stage", "data-zoom"));
-  await page.keyboard.press("+");
-  const zoomed = await page.waitForFunction((z) => Number(document.querySelector("#d3-stage").dataset.zoom) < z - 0.1, z0, { timeout: 8000 }).then(() => true, () => false);
-  check(zoomed, "Tastatur: Plus zoomt heran");
-  await page.keyboard.press("0");
-  check(await azIs(page, 0), "Tastatur: 0 setzt zurück");
-  await page.click('.d3-controls [data-act="right"]');
-  check(await azIs(page, 23), `Button „Rechts drehen“ (${await az(page)}°)`);
-  await page.click('.d3-controls [data-act="reset"]');
-  check(await azIs(page, 0), "Button „Zurücksetzen“");
-  const canvas = page.locator("#d3-stage canvas");
-  // Reset is below the canvas and may have scrolled its center off-screen.
-  // Place the drag start in the unobstructed viewport, not under the header.
-  await canvas.evaluate(e => e.scrollIntoView({block:"center",behavior:"instant"}));
-  const box = await canvas.boundingBox();
-  const x = box.x + box.width * .42, y = box.y + box.height * .45;
-  check(await canvas.evaluate((e,{x,y}) => document.elementFromPoint(x,y) === e,{x,y}), "Maus: Ziehpunkt trifft die sichtbare Leinwand");
-  await page.mouse.move(x, y);
-  await page.mouse.down(); await page.mouse.move(x + box.width * .24, y, {steps: 8}); await page.mouse.up();
-  const mouseTurn = await page.waitForFunction(() => Number(document.querySelector("#d3-stage").dataset.az) > 10, null, {timeout:8000}).then(() => true, () => false);
-  check(mouseTurn, `Maus: Ziehen dreht Orbit sichtbar (${await az(page)}°)`);
-  await page.click('.d3-controls [data-act="out"]');
-  check(await page.waitForFunction(() => Number(document.querySelector("#d3-stage").dataset.zoom) > 6.7).then(() => true, () => false), "Button verkleinert die Skulptur");
-  check((await page.textContent(".d3-status")).includes("Ziehen zum Drehen"), "Bedienung wird als Live-Status angekündigt");
-  await page.locator('.chapter-nav a[href="#praesenz"]').click();
-  await page.locator('.chapter-nav a[href="#erlebnis-3d"]').click();
-  check(await page.locator("#d3-stage canvas").count() === 1 && await page.locator("#d3-stage canvas").isVisible(), "Beim Zurückkehren bleibt ein einziges betriebsbereites Canvas erhalten");
   check(errs.length === 0, `Leistungsseite ohne Konsolenfehler ${errs.join(" | ")}`);
   await page.close();
 
   // Alte Sprungmarken und direkte Links zu den Demos.
   page = await desk.newPage();
-  for (const [hash, selector] of [["dynamik-demo", "#dynamik-demo"], ["immersive-3d", "#immersive-3d"], ["kapitel-3d", "#erlebnis-3d"], ["offer-preview", "#pakete"]]) {
+  for (const [hash, selector] of [["dynamik-demo", "#dynamik"], ["immersive-3d", "#erlebnis-3d"], ["kapitel-3d", "#erlebnis-3d"], ["offer-preview", "#pakete"]]) {
     await page.goto(BASE + "/leistungen.html#" + hash, { waitUntil: "networkidle" });
     const inView = await page.waitForFunction((target) => {
       const r = document.querySelector(target).getBoundingClientRect();
@@ -355,7 +285,7 @@ for (const width of [390,1440]) {
   await page.close();
   await desk.close();
 
-  // Mobil mit Touch: Angebote ohne Wischen erreichbar, 3D dreht waagerecht, senkrecht scrollt die Seite
+  // Mobil mit Touch: Angebote und Details direkt erreichbar
   const mob = await browser.newContext({ viewport: VIEWPORTS.mobil, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   page = await mob.newPage();
   errs = errorsOf(page);
@@ -365,27 +295,9 @@ for (const width of [390,1440]) {
     await link.scrollIntoViewIfNeeded(); await link.tap();
     await page.waitForURL(new RegExp(`#${key}$`));
     const text = await page.locator(`#${key} .chapter-copy`).boundingBox();
-    const media = await page.locator(`#${key} .chapter-media`).boundingBox();
-    check(text && media && media.y > text.y && Math.abs(media.x - text.x) < 3, `Mobil: ${key} per Tap erreichbar, Bild folgt dem Text`);
+    const media = await page.locator(`#${key} .chapter-details`).boundingBox();
+    check(text && media && media.y > text.y && Math.abs(media.x - text.x) < 3, `Mobil: ${key} per Tap erreichbar, Details folgen dem Text`);
   }
-  await page.locator(".d3-start").scrollIntoViewIfNeeded();
-  await page.locator(".d3-start").tap();
-  await page.waitForSelector("#d3-stage.is-live", { timeout: 15000 });
-  const cdp = await mob.newCDPSession(page);
-  await page.locator("#d3-stage canvas").scrollIntoViewIfNeeded();
-  const cb = await page.locator("#d3-stage canvas").boundingBox();
-  const touch = async (pts) => { for (const [type, x, y] of pts) await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }); };
-  const cx = cb.x + cb.width / 2, cy = cb.y + cb.height / 2;
-  await touch([["touchStart", cx - 80, cy], ...Array.from({ length: 8 }, (_, i) => ["touchMove", cx - 80 + (i + 1) * 20, cy]), ["touchEnd"]]);
-  await page.waitForTimeout(1500);
-  check(await az(page) !== 0, `Touch: waagerecht wischen dreht (${await az(page)}°)`);
-  const azBefore = await az(page), y0 = await page.evaluate(() => scrollY);
-  // Senkrecht wischen mit echten Touch-Ereignissen (wie ein Finger)
-  await touch([["touchStart", cx, cy], ...Array.from({ length: 12 }, (_, i) => ["touchMove", cx + (i % 2), cy - (i + 1) * 22]), ["touchEnd"]]);
-  await page.waitForTimeout(800);
-  const y1 = await page.evaluate(() => scrollY);
-  check(y1 - y0 > 100, `Touch: senkrecht wischen über der Szene scrollt die Seite (${Math.round(y1 - y0)}px)`);
-  check(Math.abs((await az(page)) - azBefore) <= 3, "Touch: senkrechtes Wischen dreht die Szene nicht");
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   await page.waitForTimeout(900);
   const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -394,32 +306,7 @@ for (const width of [390,1440]) {
   check(errs.length === 0, `Mobil ohne Konsolenfehler ${errs.join(" | ")}`);
   await mob.close();
 
-  // Ohne WebGL: aussagekräftiges Standbild, Seite bleibt bedienbar
-  const nogl = await browser.newContext({ viewport: VIEWPORTS.desktop });
-  await nogl.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : orig.call(this, t, ...a); }; });
-  page = await nogl.newPage();
-  errs = errorsOf(page);
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await page.click(".d3-start"); await page.waitForTimeout(1500);
-  check(await page.locator(".d3-poster").isVisible() && await page.locator("#d3-stage canvas").count() === 0, "ohne WebGL: Standbild bleibt sichtbar");
-  check((await page.textContent(".d3-status")).includes("nicht verfügbar") && await page.locator(".d3-start").isEnabled(), "ohne WebGL: klarer Hinweis statt leerer Fläche");
-  check((await page.locator(".d3-poster").getAttribute("alt")).includes("Lichtskulptur Orbit") && !(await page.locator(".d3-buttons").isVisible()), "ohne WebGL: beschreibendes Standbild ohne funktionslose Steuerung");
-  await page.locator(".faq-list summary").first().click();
-  check(await page.locator(".faq-list details").first().evaluate((d) => d.open), "ohne WebGL: Rest der Seite bleibt bedienbar");
-  check(errs.length === 0, `ohne WebGL keine Skriptfehler ${errs.join(" | ")}`);
-  await nogl.close();
 
-  // Reduzierte Bewegung: Kamera springt ohne Animation, Zeitbudget ohne Wachstumsanimation
-  const rm = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "reduce" });
-  page = await rm.newPage();
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await page.click(".d3-start"); await page.waitForSelector("#d3-stage.is-live");
-  await page.click('.d3-controls [data-act="right"]'); await page.waitForTimeout(120);
-  check(await az(page) === 23, "reduzierte Bewegung: Drehung ohne Animation");
-  await page.click('[data-motion="2"]');
-  check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.locator(".motion-shade").first().evaluate((e) => getComputedStyle(e).transitionDuration) === "0s", "reduzierte Bewegung: Perspektivwechsel ohne Bewegung nutzbar");
-  check(await page.locator(".eclipse-stars").evaluate((e) => e.getAnimations().length === 0 && getComputedStyle(e).transform === "none"), "reduzierte Bewegung: Hero statisch");
-  await rm.close();
 }
 
 // Ohne JavaScript: alle Inhalte sichtbar; Schriften werden als WOFF2 geladen
@@ -488,11 +375,6 @@ for (const width of [390,1440]) {
     const after = await target.locator(".flow-copy").evaluate(e => getComputedStyle(e).transform);
     check(before !== "none" && after !== "none" && before !== after, `Text bewegt sich tatsächlich mit dem Scrollen: ${key}`);
   }
-  await center(page.locator("#dynamik-demo"),.26);
-  const clip = "#dynamik-demo img:nth-child(3)";
-  check(await page.waitForFunction(s => Number(getComputedStyle(document.querySelector(s)).opacity) > .6, clip, {timeout:3000}).then(() => true, () => false), "Scroll durch Dynamik blendet die Kernansicht tatsächlich ein");
-  check(await page.locator("#d3-stage canvas").count() === 0, "Scroll allein startet kein WebGL-Modell");
-  check(await page.locator("#erlebnis-3d .d3-start").isVisible(), "3D-Kapitel bietet echte Demo auf Wunsch");
   await ctx.close();
 
   for (const [name, options] of [["reduzierte Bewegung", { reducedMotion:"reduce" }], ["ohne JavaScript", {javaScriptEnabled:false}]]) {
@@ -500,17 +382,14 @@ for (const width of [390,1440]) {
     const p = await still.newPage();
     await p.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
     check(await p.locator(".chapter-copy").first().evaluate(e => getComputedStyle(e).transform) === "none" || !options.reducedMotion && await p.locator(".chapter-copy").first().evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m42 === 0), name + ": Text bleibt statisch");
-    check(await p.locator(".chapter-media:visible").count() === 4 && await p.locator(".chapter:visible").count() === 4, name + ": alle Kapitel und Bilder normal erreichbar");
+    check(await p.locator(".chapter-details:visible").count() === 4 && await p.locator(".chapter:visible").count() === 4, name + ": alle Kapitel und Angebotsdetails normal erreichbar");
     await still.close();
   }
 
   const mobile = await browser.newContext({viewport:VIEWPORTS.mobil,hasTouch:true,isMobile:true});
   const m = await mobile.newPage();
   await m.goto(BASE + "/leistungen.html#websites", { waitUntil: "networkidle" });
-  check(await m.locator(".chapter-media:visible").count() === 4, "Mobil: vier Bilder im Lesefluss statt fixierter Bühne");
-  await center(m.locator("#dynamik-demo"),.27);
-  const picture = "#dynamik-demo img:nth-child(3)";
-  check(await m.waitForFunction(s => Number(getComputedStyle(document.querySelector(s)).opacity) > .6, picture, {timeout:3000}).then(() => true, () => false), "Mobil: Dynamik reagiert sichtbar auf Scrollen");
+  check(await m.locator(".chapter-details:visible").count() === 4, "Mobil: vier Angebotsdetails im Lesefluss");
   check(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobil: kein horizontaler Überlauf in der Erzählung");
   await mobile.close();
 }

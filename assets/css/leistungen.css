@@ -789,21 +789,6 @@ body:has(.atelier) .quick{display:none}
 
 /* Flugbahn — one route, changing atmospheres, real native scroll. */
 .atelier {position:relative;isolation:isolate}
-.flight-route {position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-.flight-map {position:absolute;inset:0;display:block;width:100%;height:100%;fill:none}
-.flight-track {stroke:#e7a48952;stroke-width:1;stroke-dasharray:2 6}
-.flight-stations {fill:#1e1522;stroke:#e5a487a6;stroke-width:1}
-.flight-map--lit {clip-path:inset(0 0 var(--flight-mask,100%) 0)}
-.flight-halo {stroke:#d5855c38;stroke-width:5}
-.flight-trail {stroke:#e5a07cb5;stroke-width:1.35}
-.flight-probe {
-  display:block;position:absolute;inset:0 auto auto 0;
-  width:7px;height:7px;margin:-3.5px;border-radius:50%;
-  background:#ffe5cf;box-shadow:0 0 0 4px #d1836054,0 0 17px 4px #f29e73b5;
-  transform:translate3d(var(--flight-x,0px),var(--flight-y,0px),0);
-  opacity:var(--flight-probe,0);
-}
-.atelier:not([data-flight-ready]) .flight-route {display:none}
 .atelier .atelier-hero,
 .atelier .orbit-story,
 .atelier .choice,
@@ -891,14 +876,18 @@ body:has(.atelier) .quick{display:none}
   .atelier .chapter:focus-within .chapter-media {transform:none}
 }
 @media(max-width:760px){
-  .flight-track {stroke:#efb4976e}
-  .flight-trail{stroke:#f3b49cb7}
-  .flight-probe{width:5px;height:5px;margin:-2.5px;box-shadow:0 0 0 2px #d1836054,0 0 12px 3px #f29e73a5}
   .chapter .chapter-media::before{inset:-13% -4% 5%}
   .chapter .chapter-media figcaption{min-height:40px}
 }
-.atelier[data-universe-motion="off"] :is(.flight-map--lit,.flight-probe){display:none}
 .atelier[data-universe-motion="off"] .chapter-media {transform:none}
 @media(prefers-reduced-motion:reduce){
   .flight-map--lit,.flight-probe{display:none}
 }
+
+/* Angebotsumfang statt Bildbühne; der links/rechts wechselnde Aufbau bleibt. */
+.chapter-details {align-self:center;min-width:0;padding:1.05rem 1.15rem;border:1px solid #9a6b63;border-radius:1rem;background:#1a1420b8;box-shadow:0 12px 32px #08080b4f}
+.chapter-details .o-more {margin-top:0}
+.chapter-details .chapter-cta {margin-top:.85rem}
+.atelier .finale-inner--simple {display:block;text-align:center;min-height:0}
+.atelier .finale-inner--simple .eyebrow {justify-content:center}
+@media(max-width:760px){.chapter-details{padding:.75rem .85rem}}
