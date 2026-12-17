@@ -711,6 +711,26 @@ body:has(.atelier) .quick{display:none}
 .atelier-hero--eclipse .atelier-actions .btn{min-height:44px}
 .eclipse-sky{position:absolute;pointer-events:none;inset:0;overflow:hidden;transform:translateY(var(--eclipse-drift))}
 .eclipse-stars{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}
+.copper-veil {
+  position:absolute;display:block;width:min(78%,1030px);height:auto;right:-5%;top:50%;
+  transform:translateY(-50%);overflow:visible;
+}
+.copper-veil-fold {transform-box:fill-box;transform-origin:center}
+@media (max-width:790px) {
+  .copper-veil {top:clamp(155px,26svh,238px);right:auto;left:50%;width:min(136%,680px);transform:translate(-50%,-50%)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .atelier[data-universe-motion="on"] .copper-veil-fold--rear {animation:veil-roll 8s ease-in-out infinite alternate}
+  .atelier[data-universe-motion="on"] .copper-veil-fold--front {animation:veil-unfold 7s ease-in-out infinite alternate}
+  @keyframes veil-roll {
+    from {transform:translate3d(-15px,12px,0) rotate(-5deg) scale(1,.94);opacity:.74}
+    to {transform:translate3d(24px,-17px,0) rotate(7deg) scale(1.05,1.08);opacity:1}
+  }
+  @keyframes veil-unfold {
+    from {transform:translate3d(12px,11px,0) rotate(6deg) scale(1,.91);opacity:.75}
+    to {transform:translate3d(-21px,-19px,0) rotate(-8deg) scale(1.025,1.1);opacity:1}
+  }
+}
 .orbit-cue{
   position:absolute;inset:auto auto 1.3rem var(--pad);display:inline-flex;align-items:center;gap:.55rem;
   color:#e7bca9;min-height:44px;font-size:.66rem;letter-spacing:.13em;text-transform:uppercase;
@@ -752,7 +772,7 @@ body:has(.atelier) .quick{display:none}
   .atelier[data-universe-motion="on"] .plan-sigil::before{rotate:var(--universe-tilt,0deg)}
   .atelier[data-universe-motion="on"] .plan-sigil i{translate:var(--universe-line,0px) 0}
   .atelier[data-universe-motion="on"] .finale-orbit span::after{animation:eclipse-glow 2.1s ease-in-out infinite alternate}
-  .atelier[data-eclipse-away="true"] :is(.eclipse-stars,.orbit-cue span){animation-play-state:paused}
+  .atelier[data-eclipse-away="true"] :is(.eclipse-stars,.copper-veil-fold,.orbit-cue span){animation-play-state:paused}
   @keyframes eclipse-glow{from{opacity:.42;transform:scale(.8)}to{opacity:1;transform:scale(1.25)}}
   @keyframes eclipse-drift{from{transform:translate3d(-2%,0,0)}to{transform:translate3d(4%,2%,0)}}
 }
