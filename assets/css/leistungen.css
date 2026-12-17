@@ -414,7 +414,11 @@ body:has(.atelier) .quick{display:none}
   display:flex;align-items:center;gap:clamp(.24rem,1vw,.8rem);min-height:44px;
   padding:.55rem .32rem;color:#f8e9df;text-decoration:none;font-size:clamp(.86rem,1.5vw,1.04rem);
 }
-.chapter-nav a span {color:var(--story-copper);font-size:.72em;letter-spacing:.08em}
+.chapter-nav a .chapter-number {color:var(--story-copper);font-size:.72em;letter-spacing:.08em}
+.chapter-nav-copy {display:grid;gap:.12rem;line-height:1.28;min-width:0}
+.chapter-nav-copy strong {font-weight:600}
+.chapter-nav-copy small {font-size:clamp(.79rem,1.35vw,.92rem);color:#e2cbc9}
+.atelier .chapter-nav a:has(.chapter-nav-copy) {align-items:baseline;height:100%;padding-block:.65rem}
 .chapter-nav a:is(:hover,[aria-current]) {color:#ffd2af;background:#b4775e22}
 .chapter {
   position:relative;min-width:0;padding-block:clamp(2.5rem,6.8vw,7.6rem);
@@ -654,7 +658,7 @@ body:has(.atelier) .quick{display:none}
 .plans-sec .plan-compare table{background:#f4e9e1;color:#291e1a}
 .plans-sec .plan-rules{border-color:#79584f}
 
-/* Kupferfinsternis: one deep sky from the first focal point to the last. */
+/* Sternenhimmel und Kupferlicht über die ganze Seite. */
 .atelier {
   --eclipse-ink:#0c0a12;--eclipse-copy:#f4e5e1;--eclipse-soft:#e2cbc9;--eclipse-metal:#f2b398;
   color:var(--eclipse-copy);
@@ -695,10 +699,9 @@ body:has(.atelier) .quick{display:none}
 .atelier .chapter .chapter-description,.atelier .chapter .o-for{color:var(--eclipse-soft)}
 
 .atelier-hero--eclipse{
-  --eclipse-open-x:0%;--eclipse-open-y:0%;--eclipse-lift:0px;--eclipse-drift:0px;
-  --eclipse-zoom:1;--eclipse-tilt:0deg;--hero-copy-offset:0px;
+  --eclipse-drift:0px;--hero-copy-offset:0px;
   min-height:min(930px,max(680px,100svh));overflow:hidden;
-  background:radial-gradient(ellipse at 78% 48%,#60304456,transparent 55%),linear-gradient(155deg,#110d16,#0b0a12 71%,#1b111b);
+  background:radial-gradient(ellipse at 78% 48%,#a55b3d59,transparent 53%),radial-gradient(ellipse at 78% 48%,#60304456,transparent 55%),linear-gradient(155deg,#110d16,#0b0a12 71%,#1b111b);
 }
 .atelier-hero--eclipse .atelier-hero-inner{z-index:2;pointer-events:none}
 .atelier-hero--eclipse .atelier-hero-inner :is(a,button){pointer-events:auto}
@@ -706,70 +709,8 @@ body:has(.atelier) .quick{display:none}
 .atelier-hero--eclipse h1 em{color:#f7b99d}
 .atelier-hero--eclipse .intro-text{color:#f5e1de}
 .atelier-hero--eclipse .atelier-actions .btn{min-height:44px}
-.eclipse-sky,.eclipse-theatre{position:absolute;pointer-events:none}
-.eclipse-sky{inset:0;overflow:hidden;transform:translateY(var(--eclipse-drift))}
+.eclipse-sky{position:absolute;pointer-events:none;inset:0;overflow:hidden;transform:translateY(var(--eclipse-drift))}
 .eclipse-stars{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}
-.eclipse-theatre{
-  z-index:1;right:1%;width:min(64%,920px);aspect-ratio:1.11;
-  top:50%;transform:translate3d(0,calc(-50% + var(--eclipse-lift)),0) scale(var(--eclipse-zoom));
-}
-.eclipse-geometry{position:absolute;inset:0;transform:rotate(var(--eclipse-tilt))}
-.eclipse-disc{
-  position:absolute;inset:50% auto auto 54%;width:57%;aspect-ratio:1;
-  transform:translate(-50%,-50%);isolation:isolate;
-}
-.eclipse-corona,.eclipse-plasma,.eclipse-sun,.eclipse-moon,.eclipse-glint {position:absolute;border-radius:50%}
-.eclipse-corona{
-  inset:-25%;
-  background:radial-gradient(circle,#ec82454d 38%,#dc764955 43%,#8d3c472c 56%,transparent 71%),
-    radial-gradient(ellipse at 73% 27%,#f89d6363,transparent 30%),
-    radial-gradient(ellipse at 21% 68%,#af514a60,transparent 33%);
-}
-.eclipse-plasma{
-  inset:-14%;opacity:.88;
-  background:conic-gradient(from 25deg,#fda474bc,transparent 9%,#f397776f 19%,transparent 26%,#ec89655e 35%,transparent 48%,#ffaa7380 58%,transparent 67%,#f38b685d 74%,transparent 86%,#ffb08687 94%,#fda474bc);
-  -webkit-mask-image:radial-gradient(circle,#000 38%,#000b 45%,transparent 68%);
-  mask-image:radial-gradient(circle,#000 38%,#000b 45%,transparent 68%);
-}
-.eclipse-sun{
-  inset:0;
-  background:radial-gradient(circle at 68% 32%,#ffe4bf 1%,#f7ac7d 23%,#b85639 46%,#ee9a6d 62%,#8f3c31 68%,#ffbb96 71%);
-  box-shadow:0 0 2px 2px #fff0cf,0 0 13px 3px #ffd5abf5,0 0 36px 8px #f28a58ab,0 0 76px #ec674db0;
-}
-.eclipse-sun::after{
-  position:absolute;content:"";inset:3%;border-radius:50%;opacity:.42;
-  background:repeating-radial-gradient(ellipse at 66% 38%,#f9b37c8c 0 1%,#9c47364d 2% 2.8%,transparent 4% 5%);
-}
-.eclipse-moon{
-  inset:0 3% 3% 0;
-  translate:calc(-4% + var(--eclipse-open-x)) calc(2% + var(--eclipse-open-y));
-  background:radial-gradient(ellipse at 28% 74%,#281b29,#100d17 50%,#08080e 82%);
-  box-shadow:inset -2px 1px 5px #fcb48d90,-3px 1px 14px #150b14cc;
-}
-.eclipse-glint{
-  width:19%;height:19%;right:-2%;top:5%;mix-blend-mode:screen;
-  background:radial-gradient(circle,#fff6e6 0%,#ffd1ab95 9%,#e9976e27 39%,transparent 64%);
-}
-.eclipse-trace{
-  position:absolute;inset:32% 5%;border:1px solid #e8a68b66;border-radius:50%;
-  transform:rotate(-26deg);box-shadow:0 0 15px #e6a48629;
-}
-.eclipse-trace--second{inset:20% 12%;transform:rotate(26deg);border-color:#d6a5bd50;border-style:dashed}
-.eclipse-trace::after{
-  content:"";position:absolute;inset:50% -2px auto auto;
-  width:5px;height:5px;border-radius:50%;background:#ffe5cb;box-shadow:0 0 15px 3px #ef9b74ab;
-}
-.eclipse-coordinate{
-  position:absolute;bottom:8%;right:7%;color:#e2ad99;
-  font:500 .62rem/1.2 Inter,sans-serif;letter-spacing:.21em;
-}
-.eclipse-comet{
-  position:absolute;top:23%;left:18%;width:clamp(80px,15vw,210px);height:2px;opacity:0;
-  transform:translate3d(-18vw,-7vw,0) rotate(25deg);
-  background:linear-gradient(90deg,transparent,#df9469,#ffe4cb);
-  border-radius:50%;box-shadow:0 0 10px #f9916b;
-}
-.eclipse-comet--second{left:58%;top:37%;width:clamp(65px,12vw,145px)}
 .orbit-cue{
   position:absolute;inset:auto auto 1.3rem var(--pad);display:inline-flex;align-items:center;gap:.55rem;
   color:#e7bca9;min-height:44px;font-size:.66rem;letter-spacing:.13em;text-transform:uppercase;
@@ -794,27 +735,12 @@ body:has(.atelier) .quick{display:none}
   .atelier-hero--eclipse .atelier-actions .btn.ghost{min-width:0}
 
   .atelier-hero--eclipse .eyebrow{font-size:clamp(.60rem,2.4vw,.70rem);gap:.45rem}
-  .eclipse-theatre{
-    left:50%;right:auto;width:min(114%,610px);top:clamp(165px,27svh,248px);
-    transform:translate3d(-50%,calc(-50% + var(--eclipse-lift)),0) scale(var(--eclipse-zoom));
-  }
-  .eclipse-disc{left:50%;width:50%}
-  .eclipse-trace{inset:33% 10%}
-  .eclipse-trace--second{inset:22% 14%}
-  .eclipse-coordinate{display:none}
+  .atelier-hero--eclipse{background:radial-gradient(ellipse at 50% 30%,#a55b3d59,transparent 56%),radial-gradient(ellipse at 78% 48%,#60304456,transparent 55%),linear-gradient(155deg,#110d16,#0b0a12 71%,#1b111b)}
   .eclipse-stars{width:170%;height:71%;left:-35%}
-  .eclipse-comet{left:8%;top:23%}
-  .eclipse-comet--second{left:21%;top:43%}
   .orbit-cue,.eclipse-toggle{bottom:.6rem}
 }
 @media (prefers-reduced-motion:no-preference){
-  .atelier[data-universe-motion="on"] .eclipse-corona{animation:eclipse-breathe 5.2s ease-in-out infinite alternate}
-  .atelier[data-universe-motion="on"] .eclipse-plasma{animation:eclipse-coronal-turn 17s linear infinite}
-  .atelier[data-universe-motion="on"] .eclipse-moon{animation:eclipse-libration 5s ease-in-out infinite alternate}
-  .atelier[data-universe-motion="on"] .eclipse-glint{animation:eclipse-glow 3.8s ease-in-out infinite alternate}
   .atelier[data-universe-motion="on"] .eclipse-stars{animation:eclipse-drift 17s ease-in-out infinite alternate}
-  .atelier[data-universe-motion="on"] .eclipse-comet{animation:eclipse-crossing 5.8s .12s linear infinite}
-  .atelier[data-universe-motion="on"] .eclipse-comet--second{animation-duration:8.8s;animation-delay:2.55s}
   .atelier[data-universe-motion="on"] .orbit-cue span{animation:eclipse-glow 1.8s ease-in-out infinite alternate}
   .atelier[data-universe-motion="on"] .chapter::before,
   .atelier[data-universe-motion="on"] :is(.choice,.plans-sec,.faq)::before{
@@ -826,17 +752,9 @@ body:has(.atelier) .quick{display:none}
   .atelier[data-universe-motion="on"] .plan-sigil::before{rotate:var(--universe-tilt,0deg)}
   .atelier[data-universe-motion="on"] .plan-sigil i{translate:var(--universe-line,0px) 0}
   .atelier[data-universe-motion="on"] .finale-orbit span::after{animation:eclipse-glow 2.1s ease-in-out infinite alternate}
-  .atelier[data-eclipse-away="true"] :is(.eclipse-corona,.eclipse-plasma,.eclipse-moon,.eclipse-stars,.eclipse-comet,.eclipse-glint,.orbit-cue span){animation-play-state:paused}
-  @keyframes eclipse-breathe{from{transform:scale(.91);opacity:.54}to{transform:scale(1.15);opacity:.94}}
-  @keyframes eclipse-coronal-turn{to{transform:rotate(1turn)}}
-  @keyframes eclipse-libration{from{transform:translate(-1%,-2%)}to{transform:translate(-5%,4%)}}
+  .atelier[data-eclipse-away="true"] :is(.eclipse-stars,.orbit-cue span){animation-play-state:paused}
   @keyframes eclipse-glow{from{opacity:.42;transform:scale(.8)}to{opacity:1;transform:scale(1.25)}}
   @keyframes eclipse-drift{from{transform:translate3d(-2%,0,0)}to{transform:translate3d(4%,2%,0)}}
-  @keyframes eclipse-crossing{
-    0%{opacity:0;transform:translate3d(-18vw,-7vw,0) rotate(25deg)}
-    5%,14%{opacity:1}
-    25%,100%{opacity:0;transform:translate3d(85vw,38vw,0) rotate(25deg)}
-  }
 }
 .atelier[data-universe-motion="off"] :is(.flow-copy,.flow-side,.atelier-intro){transform:none}
 .atelier[data-universe-motion="off"] .chapter-visual:not(.motion-panel) img{transform:none}

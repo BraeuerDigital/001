@@ -153,12 +153,7 @@
       const rect = hero.getBoundingClientRect();
       const p = hasMotion() ? clamp(-rect.top / Math.max(1, rect.height * .61)) : 0;
       const mobile = innerWidth <= 790;
-      hero.style.setProperty("--eclipse-open-x", (-p * 67).toFixed(2) + "%");
-      hero.style.setProperty("--eclipse-open-y", (p * 29).toFixed(2) + "%");
-      hero.style.setProperty("--eclipse-lift", (p * (mobile ? 205 : 138)).toFixed(1) + "px");
       hero.style.setProperty("--eclipse-drift", (-p * 108).toFixed(1) + "px");
-      hero.style.setProperty("--eclipse-zoom", (1 + p * .25).toFixed(3));
-      hero.style.setProperty("--eclipse-tilt", (p * -19).toFixed(1) + "deg");
       hero.style.setProperty("--hero-copy-offset", (-p * (mobile ? 32 : 52)).toFixed(1) + "px");
     };
     const queue = () => { if (visible && !frame && hasMotion()) frame = requestAnimationFrame(paint); };

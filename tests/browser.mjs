@@ -143,31 +143,25 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await ctx.close();
 }
 
-// Kupferfinsternis: persistent, scroll-coupled and independently pausable.
+// Sternenhimmel ohne Finsternis oder Kometen: scrollgekoppelt und pausierbar.
 for (const width of [320,390,1440]) {
   const life = await browser.newContext({viewport:{width,height:width<600?720:900},reducedMotion:"no-preference"});
   const p = await life.newPage();
   await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
   const hero = p.locator(".atelier-hero--eclipse");
-  const moon = hero.locator(".eclipse-moon");
-  const sun = hero.locator(".eclipse-sun");
-  const bounds = await sun.boundingBox();
-  check(bounds && bounds.y > 55 && bounds.y+bounds.height < (width<600?430:820), width+"px: Kupfersonne liegt im ersten Bildschirm");
-  check(await moon.evaluate(e=>e.getAnimations().some(a=>a.animationName==="eclipse-libration" && a.effect.getTiming().iterations===Infinity)), width+"px: Der Mond bewegt sich schon im Stand");
-  check(await hero.locator(".eclipse-comet").first().evaluate(e=>{
-    const f=e.getAnimations()[0]; if(!f || f.effect.getTiming().iterations!==Infinity) return false;
-    f.pause(); f.currentTime=530; const a=e.getBoundingClientRect().right;
-    f.currentTime=900; const b=e.getBoundingClientRect().right;
-    f.play(); return b>a+12;
-  }), width+"px: Kupferspuren ziehen wiederholt durchs Bild");
+  const stars = hero.locator(".eclipse-stars");
+  check(await stars.isVisible() && await stars.locator("circle").count() > 50, width+"px: Sternenhimmel im Einstieg sichtbar");
+  check(await hero.locator(".eclipse-theatre,.eclipse-sun,.eclipse-moon,.eclipse-comet").count() === 0 && !/KUPFERFINSTERNIS/.test(await hero.textContent()), width+"px: Keine Finsternis oder Kometen im Einstieg");
+  check(await hero.evaluate(e => getComputedStyle(e).backgroundImage.includes("rgba(165, 91, 61")), width+"px: Weicher Kupferschein bleibt sichtbar");
+  check(await stars.evaluate(e=>e.getAnimations().some(a=>a.animationName==="eclipse-drift" && a.effect.getTiming().iterations===Infinity)), width+"px: Sterne bewegen sich sanft im Stand");
   check(await hero.locator(".atelier-actions a").first().isVisible() && await p.locator("video").count()===0, width+"px: Anfragewege sichtbar, kein Autoplay-Medium");
   await p.evaluate(()=>scrollTo({top:185,behavior:"instant"}));
-  check(await p.waitForFunction(()=>parseFloat(document.querySelector(".atelier-hero--eclipse").style.getPropertyValue("--eclipse-open-x"))<-16,null,{timeout:3500}).then(()=>true,()=>false), width+"px: Mond gibt die Sonne beim ersten Scroll frei");
+  check(await p.waitForFunction(()=>parseFloat(document.querySelector(".atelier-hero--eclipse").style.getPropertyValue("--eclipse-drift"))<-16,null,{timeout:3500}).then(()=>true,()=>false), width+"px: Sterne bewegen sich beim ersten Scrollen mit");
   await p.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
   await hero.locator(".eclipse-toggle").click();
-  check(await p.locator(".atelier").getAttribute("data-universe-motion")==="off" && await moon.evaluate(e=>e.getAnimations().length===0), width+"px: Bewegung pausierbar");
+  check(await p.locator(".atelier").getAttribute("data-universe-motion")==="off" && await stars.evaluate(e=>e.getAnimations().length===0), width+"px: Bewegung pausierbar");
   await hero.getByRole("button",{name:"Bewegung fortsetzen"}).click();
-  check(await moon.evaluate(e=>e.getAnimations().length===1), width+"px: Bewegung fortsetzbar");
+  check(await stars.evaluate(e=>e.getAnimations().length===1), width+"px: Bewegung fortsetzbar");
   await p.evaluate(()=>scrollTo({top:document.querySelector("#faq").offsetTop,behavior:"instant"}));
   check(await p.waitForFunction(()=>document.querySelector("#faq").style.getPropertyValue("--universe-stretch") && document.querySelector(".atelier").dataset.eclipseAway==="true",null,{timeout:3500}).then(()=>true,()=>false), width+"px: Die FAQ bewegt sich beim Scrollen, der ferne Einstieg pausiert");
   for (const id of ["#bereitstellung","#monatlich","#faq"]) {
@@ -179,10 +173,28 @@ for (const width of [320,390,1440]) {
   const c=await browser.newContext({viewport:{width:390,height:720},reducedMotion:"reduce"});
   const p=await c.newPage();
   await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  check(await p.locator(".eclipse-sun").isVisible() && await p.locator(".eclipse-moon").evaluate(e=>e.getAnimations().length===0) && !await p.locator(".eclipse-toggle").isVisible(), "Bei reduzierter Bewegung bleibt die Finsternis sichtbar und ruhig");
+  check(await p.locator(".eclipse-stars").isVisible() && await p.locator(".eclipse-stars").evaluate(e=>e.getAnimations().length===0) && !await p.locator(".eclipse-toggle").isVisible(), "Bei reduzierter Bewegung bleiben die Sterne sichtbar und ruhig");
   await p.locator(".orbit-cue").click();
   check(new URL(p.url()).hash==="#websites", "Scroll-Hinweis führt zu den Angeboten");
   check(await p.locator(".plan-sigil").count()===3, "Drei Monatsangebote mit je eigenem Orbit-Symbol");
+  await c.close();
+}
+
+// Paketwahl: Die entscheidenden Unterschiede sind auf schmalen Geräten direkt lesbar.
+for (const width of [320,390]) {
+  const c=await browser.newContext({viewport:{width,height:760},reducedMotion:"reduce",isMobile:true,hasTouch:true});
+  const p=await c.newPage();
+  await p.goto(BASE+"/leistungen.html#websites",{waitUntil:"domcontentloaded"});
+  const nav=p.locator(".chapter-nav");
+  const clues = {"kompakt":"Alles auf einer Seite","praesenz":"Eigene Unterseiten","dynamik":"Animation & Interaktion","erlebnis-3d":"Drehbares 3D-Modell"};
+  for (const [id,label] of Object.entries(clues)){
+    const el=nav.locator(`[href="#${id}"] small`);
+    check(await el.isVisible() && (await el.textContent())===label && await el.evaluate(e=> e.scrollWidth<=e.clientWidth+1), width+"px: Paketunterschied lesbar: "+label);
+  }
+  await nav.locator('[href="#praesenz"]').tap();
+  check(new URL(p.url()).hash==="#praesenz" && (await p.locator('#praesenz .chapter-scope').textContent()).includes("eigene Seite für Workshops"), width+"px: Präsenz führt zur eigenen Unterseite");
+  await nav.locator('[href="#erlebnis-3d"]').tap();
+  check(new URL(p.url()).hash==="#erlebnis-3d" && await p.locator('#erlebnis-3d .d3-start').isVisible(), width+"px: 3D-Erlebnis führt zum drehbaren Modell");
   await c.close();
 }
 
@@ -398,7 +410,7 @@ for (const width of [390,1440]) {
   check(await az(page) === 23, "reduzierte Bewegung: Drehung ohne Animation");
   await page.click('[data-motion="2"]');
   check(await page.getAttribute("#dynamik-demo", "data-step") === "2" && await page.locator(".motion-shade").first().evaluate((e) => getComputedStyle(e).transitionDuration) === "0s", "reduzierte Bewegung: Perspektivwechsel ohne Bewegung nutzbar");
-  check(await page.locator(".eclipse-moon").evaluate((e) => e.getAnimations().length === 0 && getComputedStyle(e).transform === "none"), "reduzierte Bewegung: Hero statisch");
+  check(await page.locator(".eclipse-stars").evaluate((e) => e.getAnimations().length === 0 && getComputedStyle(e).transform === "none"), "reduzierte Bewegung: Hero statisch");
   await rm.close();
 }
 
@@ -446,7 +458,7 @@ for (const width of [390,1440]) {
   await planButton.hover();
   check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#umfang-core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
   await page.evaluate(() => scrollTo({top:240,behavior:"instant"}));
-  check(await page.waitForFunction(() => Number(document.querySelector(".atelier-hero").style.getPropertyValue("--eclipse-zoom")) > 1.07,null,{timeout:3000}).then(() => true, () => false), "Hero bewegt die Kamera schon vor dem ersten Kapitel");
+  check(await page.waitForFunction(() => parseFloat(document.querySelector(".atelier-hero").style.getPropertyValue("--hero-copy-offset")) < -10,null,{timeout:3000}).then(() => true, () => false), "Der Einstiegstext bewegt sich schon vor dem ersten Kapitel");
   check(await page.locator(".atelier-finale img").count() === 0, "Kein Sockel- oder B-Motiv im Abschluss");
   const center = async (target, ratio) => target.evaluate((el, y) => {
     document.activeElement?.blur();
