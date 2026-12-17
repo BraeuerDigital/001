@@ -95,7 +95,8 @@ for (const must of ["bis zu sechs Inhaltsabschnitten", "Eine gebündelte Korrekt
 check(!/\d\s*(?:&nbsp;)?€/.test(web), "keine erfundenen Projektpreise bei den Website-Angeboten");
 check(lv.includes("Du entscheidest, wo deine Website läuft. Ich kann sie für dich hosten. Wenn du sie lieber selbst bereitstellst, bekommst du den Quellcode und ich helfe dir bei der Einrichtung. Dann brauchst du bei mir kein Hosting-Paket."), "Bereitstellung: Text wie vorgegeben");
 check(L.indexOf('id="bereitstellung"') < L.indexOf('id="monatlich"') && !/€/.test(section(L, "bereitstellung")), "Bereitstellung steht vor den Monatsangeboten und ohne Preis");
-check(!/class="(?:d3-frame|motion-panel|chapter-media|finale-orbit|copper-veil)|assets\/img\/kosmos\/|ORBIT ·|Glühenden Kern/i.test(L), "Keine Orbit-Vorschauen, Lichtschleier oder Abschlusskugel eingebunden");
+check(!/class="(?:d3-frame|motion-panel|chapter-media|finale-orbit|copper-veil|copper-fan)|assets\/img\/kosmos\/|ORBIT ·|Glühenden Kern/i.test(L), "Keine Orbit-Vorschauen, Lichtschleier oder Abschlusskugel eingebunden");
+check(existsSync(ROOT + "assets/img/schmuck/kupferring-640.webp") && existsSync(ROOT + "assets/img/schmuck/kupferring-1200.webp") && (L.match(/class="offer-folio offer-folio--/g)||[]).length === 4, "Schmuckmotiv lokal in zwei Größen; vier Designstudien");
 check(["immersive-3d","dynamik-demo"].every(id => leistungenIds.has(id)), "Frühere Demo-Anker bleiben bei den Paketen erreichbar");
 check(["kapitel-kompakt","kapitel-praesenz","kapitel-dynamik","kapitel-3d","offer-preview"].every(id => leistungenIds.has(id)), "bisherige Kapitel- und Vorschauanker erhalten");
 check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");

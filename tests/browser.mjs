@@ -154,18 +154,18 @@ for (const width of [320,390,1440]) {
   check(await hero.locator(".eclipse-theatre,.eclipse-sun,.eclipse-moon,.eclipse-comet").count() === 0 && !/KUPFERFINSTERNIS/.test(await hero.textContent()), width+"px: Keine Finsternis oder Kometen im Einstieg");
   check(await hero.evaluate(e => getComputedStyle(e).backgroundImage.includes("rgba(165, 91, 61")), width+"px: Weicher Kupferschein bleibt sichtbar");
   check(await stars.evaluate(e=>e.getAnimations().some(a=>a.animationName==="eclipse-drift" && a.effect.getTiming().iterations===Infinity)), width+"px: Sterne bewegen sich sanft im Stand");
-  const veil = hero.locator(".copper-fan");
-  const fold = veil.locator(".copper-fan-shape");
-  check(await veil.isVisible() && await fold.locator("path").count() === 57, width+"px: Gefaltete Kupferform sichtbar");
+  const veil = hero.locator(".hero-jewel");
+  const fold = veil.locator(".hero-jewel-photo");
+  check(await veil.isVisible() && await fold.evaluate(e=>e.decode().then(()=>e.naturalWidth>0,()=>false)), width+"px: Schmuckmotiv sichtbar");
   const firstFold = await fold.evaluate(e => getComputedStyle(e).transform);
   const runs = await fold.evaluate(e => e.getAnimations().some(a => a.effect.getTiming().iterations === Infinity));
-  check(runs && await p.waitForFunction(before => getComputedStyle(document.querySelector(".copper-fan-shape")).transform !== before, firstFold,{timeout:3500}).then(()=>true,()=>false), width+"px: Kupferfaltung bewegt sich im Stand");
+  check(runs && await p.waitForFunction(before => getComputedStyle(document.querySelector(".hero-jewel-photo")).transform !== before, firstFold,{timeout:3500}).then(()=>true,()=>false), width+"px: Schmuckmotiv bewegt sich im Stand");
   check(await hero.locator(".atelier-actions a").first().isVisible() && await p.locator("video").count()===0, width+"px: Anfragewege sichtbar, kein Autoplay-Medium");
   await p.evaluate(()=>scrollTo({top:185,behavior:"instant"}));
   check(await p.waitForFunction(()=>parseFloat(document.querySelector(".atelier-hero--eclipse").style.getPropertyValue("--eclipse-drift"))<-16,null,{timeout:3500}).then(()=>true,()=>false), width+"px: Sterne bewegen sich beim ersten Scrollen mit");
   await p.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
   await hero.locator(".eclipse-toggle").click();
-  check(await p.locator(".atelier").getAttribute("data-universe-motion")==="off" && await stars.evaluate(e=>e.getAnimations().length===0) && await fold.evaluate(e=>e.getAnimations().length===0), width+"px: Sterne und Kupferfaltung pausierbar");
+  check(await p.locator(".atelier").getAttribute("data-universe-motion")==="off" && await stars.evaluate(e=>e.getAnimations().length===0) && await fold.evaluate(e=>e.getAnimations().length===0), width+"px: Sterne und Schmuckmotiv pausierbar");
   await hero.getByRole("button",{name:"Bewegung fortsetzen"}).click();
   check(await stars.evaluate(e=>e.getAnimations().length===1), width+"px: Bewegung fortsetzbar");
   await p.evaluate(()=>scrollTo({top:document.querySelector("#faq").offsetTop,behavior:"instant"}));
@@ -179,7 +179,7 @@ for (const width of [320,390,1440]) {
   const c=await browser.newContext({viewport:{width:390,height:720},reducedMotion:"reduce"});
   const p=await c.newPage();
   await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  check(await p.locator(".eclipse-stars").isVisible() && await p.locator(".eclipse-stars").evaluate(e=>e.getAnimations().length===0) && await p.locator(".copper-fan-shape").evaluate(e=>e.getAnimations().length===0) && !await p.locator(".eclipse-toggle").isVisible(), "Bei reduzierter Bewegung bleiben Sterne und Kupferfaltung ruhig");
+  check(await p.locator(".eclipse-stars").isVisible() && await p.locator(".eclipse-stars").evaluate(e=>e.getAnimations().length===0) && await p.locator(".hero-jewel-photo").evaluate(e=>e.getAnimations().length===0) && !await p.locator(".eclipse-toggle").isVisible(), "Bei reduzierter Bewegung bleiben Sterne und Schmuckmotiv ruhig");
   await p.locator(".orbit-cue").click();
   check(new URL(p.url()).hash==="#websites", "Scroll-Hinweis führt zu den Angeboten");
   check(await p.locator(".plan-sigil").count()===3, "Drei Monatsangebote mit je eigenem Orbit-Symbol");
@@ -217,7 +217,7 @@ for (const width of [390,1440]) {
     await p.locator(id).scrollIntoViewIfNeeded();
     check(await p.locator(id).isVisible(), width+"px: Abschnitt bleibt erreichbar: "+id);
   }
-  check(await p.locator(".finale-orbit,.chapter-media,.motion-panel,.d3-start,.copper-veil").count()===0, width+"px: Keine alten Planeten, Lichtschleier oder Abschlusskugel");
+  check(await p.locator(".finale-orbit,.chapter-media,.motion-panel,.d3-start,.copper-veil,.copper-fan").count()===0, width+"px: Keine alten Planeten, Lichtschleier oder Abschlusskugel");
   check(old.length===0, width+"px: Keine entfernten Bild- oder 3D-Ressourcen geladen");
   check(await p.locator('#projektstart a[href="kontakt.html#contact-form"]').isVisible(), width+"px: Projektanfrage bleibt erhalten");
   await c.close();
@@ -267,7 +267,9 @@ for (const width of [390,1440]) {
     const copy = await offer.locator(".chapter-copy").boundingBox();
     const media = await offer.locator(".chapter-details").boundingBox();
     check(copy && media && (index % 2 ? media.x < copy.x : copy.x < media.x), `Desktop: ${key} hat die richtige Detailseite`);
-    check(await offer.locator(".offer-folio").isVisible(), `${key}: Unnummerierte Studiografik sichtbar`);
+    const picture = offer.locator(".offer-folio img");
+    await picture.scrollIntoViewIfNeeded();
+    check(await picture.isVisible() && await picture.evaluate(e=>e.decode().then(()=>e.naturalWidth>0,()=>false)), `${key}: Schmuckstudie sichtbar und geladen`);
     check(await offer.locator(".chapter-details .chapter-cta").isVisible(), `${key}: Anfrageweg im Leistungsumfang sichtbar`);
   }
   await page.locator('.chapter-nav a[href="#kompakt"]').press("Enter");

@@ -69,7 +69,14 @@
     if (plan) setPlan(plan.key);
     if (target instanceof HTMLDetailsElement) target.open = true;
     if (id !== hash || hash === "immersive-3d" || hash === "dynamik-demo" || target instanceof HTMLDetailsElement || target === plan?.panel) {
-      requestAnimationFrame(() => target.scrollIntoView({ block:"start", behavior:"instant" }));
+      const reveal = () => {
+        if (readHash() !== hash) return;
+        const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+        window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - margin, behavior:"instant" });
+      };
+      reveal();
+      requestAnimationFrame(reveal);
+      setTimeout(reveal, 240);
     }
   };
   addEventListener("hashchange", followHash);
