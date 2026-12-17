@@ -192,6 +192,8 @@ for (const width of [320,390]) {
   const p=await c.newPage();
   await p.goto(BASE+"/leistungen.html#websites",{waitUntil:"domcontentloaded"});
   const nav=p.locator(".chapter-nav");
+  const sectionLabels=p.locator(".chapter-nav a,.chapter-index,.chapter-media figcaption,.story-pages span,.atelier .eyebrow");
+  check(!((await sectionLabels.allTextContents()).some(text=>/\b0[1-9]\b|\b[1-9]\s*\/\s*[1-9]\b/.test(text))), width+"px: Paketwahl, Kapitel und Demos ohne Gliederungsnummern");
   const clues = {"kompakt":"Alles auf einer Seite","praesenz":"Eigene Unterseiten","dynamik":"Animation & Interaktion","erlebnis-3d":"Drehbares 3D-Modell"};
   for (const [id,label] of Object.entries(clues)){
     const el=nav.locator(`[href="#${id}"] small`);

@@ -414,7 +414,6 @@ body:has(.atelier) .quick{display:none}
   display:flex;align-items:center;gap:clamp(.24rem,1vw,.8rem);min-height:44px;
   padding:.55rem .32rem;color:#f8e9df;text-decoration:none;font-size:clamp(.86rem,1.5vw,1.04rem);
 }
-.chapter-nav a .chapter-number {color:var(--story-copper);font-size:.72em;letter-spacing:.08em}
 .chapter-nav-copy {display:grid;gap:.12rem;line-height:1.28;min-width:0}
 .chapter-nav-copy strong {font-weight:600}
 .chapter-nav-copy small {font-size:clamp(.79rem,1.35vw,.92rem);color:#e2cbc9}
@@ -435,10 +434,6 @@ body:has(.atelier) .quick{display:none}
 .chapter-index {
   color:var(--story-copper);display:flex;align-items:center;gap:.7rem;
   font-size:.66rem;font-weight:600;letter-spacing:.14em;
-}
-.chapter-index span {
-  border:1px solid #976650;border-radius:20px;letter-spacing:.06em;
-  padding:.32rem .62rem;background:#81554326;font-variant-numeric:tabular-nums;
 }
 .chapter-copy h3 {
   font:300 clamp(3.1rem,6.35vw,6.35rem)/.97 var(--display);
@@ -548,7 +543,6 @@ body:has(.atelier) .quick{display:none}
     radial-gradient(ellipse at 2% 26%,#3d21373b,transparent 39%),
     radial-gradient(ellipse at 98% 77%,#482b4249,transparent 43%),linear-gradient(180deg,#0a0b11,#18121d);
 }
-.chapter-index span{box-shadow:inset 0 0 15px #d2875421,0 0 15px #d4825421}
 .chapter-media .visual-surface::after {
   content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   border-radius:inherit;box-shadow:inset 0 0 57px #08080d58;
