@@ -705,25 +705,22 @@ body:has(.atelier) .quick{display:none}
 .atelier-hero--eclipse .atelier-actions .btn{min-height:44px}
 .eclipse-sky{position:absolute;pointer-events:none;inset:0;overflow:hidden;transform:translateY(var(--eclipse-drift))}
 .eclipse-stars{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}
-.copper-veil {
-  position:absolute;display:block;width:min(78%,1030px);height:auto;right:-5%;top:50%;
+/* Gefaltetes Kupfer: eine einzige plastische Form, kein Lichtschleier. */
+.copper-fan {
+  position:absolute;display:block;width:min(69%,960px);right:-3%;top:49%;height:auto;
   transform:translateY(-50%);overflow:visible;
+  filter:drop-shadow(0 21px 17px #10090c8c);
 }
-.copper-veil-fold {transform-box:fill-box;transform-origin:center}
+.copper-fan-shape {transform-box:fill-box;transform-origin:53% 86%;transform:rotate(-8deg)}
+.copper-fan-polish {transform:translateX(370px);opacity:.28;mix-blend-mode:screen}
 @media (max-width:790px) {
-  .copper-veil {top:clamp(155px,26svh,238px);right:auto;left:50%;width:min(136%,680px);transform:translate(-50%,-50%)}
+  .copper-fan {top:clamp(148px,25svh,228px);left:50%;right:auto;width:min(105%,600px);transform:translate(-50%,-50%)}
 }
-@media (prefers-reduced-motion:no-preference) {
-  .atelier[data-universe-motion="on"] .copper-veil-fold--rear {animation:veil-roll 8s ease-in-out infinite alternate}
-  .atelier[data-universe-motion="on"] .copper-veil-fold--front {animation:veil-unfold 7s ease-in-out infinite alternate}
-  @keyframes veil-roll {
-    from {transform:translate3d(-15px,12px,0) rotate(-5deg) scale(1,.94);opacity:.74}
-    to {transform:translate3d(24px,-17px,0) rotate(7deg) scale(1.05,1.08);opacity:1}
-  }
-  @keyframes veil-unfold {
-    from {transform:translate3d(12px,11px,0) rotate(6deg) scale(1,.91);opacity:.75}
-    to {transform:translate3d(-21px,-19px,0) rotate(-8deg) scale(1.025,1.1);opacity:1}
-  }
+@media(prefers-reduced-motion:no-preference) {
+  .atelier[data-universe-motion="on"] .copper-fan-shape {animation:fan-pivot 7s ease-in-out infinite alternate}
+  .atelier[data-universe-motion="on"] .copper-fan-polish {animation:fan-polish 8s ease-in-out infinite alternate}
+  @keyframes fan-pivot {from{transform:translateY(12px) rotate(-13deg) scaleX(.94)}to{transform:translateY(-11px) rotate(-2deg) scaleX(1.02)}}
+  @keyframes fan-polish {from{transform:translateX(90px);opacity:.09}to{transform:translateX(730px);opacity:.63}}
 }
 .orbit-cue{
   position:absolute;inset:auto auto 1.3rem var(--pad);display:inline-flex;align-items:center;gap:.55rem;
@@ -766,7 +763,7 @@ body:has(.atelier) .quick{display:none}
   .atelier[data-universe-motion="on"] .plan-sigil::before{rotate:var(--universe-tilt,0deg)}
   .atelier[data-universe-motion="on"] .plan-sigil i{translate:var(--universe-line,0px) 0}
   .atelier[data-universe-motion="on"] .finale-orbit span::after{animation:eclipse-glow 2.1s ease-in-out infinite alternate}
-  .atelier[data-eclipse-away="true"] :is(.eclipse-stars,.copper-veil-fold,.orbit-cue span){animation-play-state:paused}
+  .atelier[data-eclipse-away="true"] :is(.eclipse-stars,.copper-fan-shape,.copper-fan-polish,.orbit-cue span){animation-play-state:paused}
   @keyframes eclipse-glow{from{opacity:.42;transform:scale(.8)}to{opacity:1;transform:scale(1.25)}}
   @keyframes eclipse-drift{from{transform:translate3d(-2%,0,0)}to{transform:translate3d(4%,2%,0)}}
 }
@@ -789,6 +786,21 @@ body:has(.atelier) .quick{display:none}
 
 /* Flugbahn — one route, changing atmospheres, real native scroll. */
 .atelier {position:relative;isolation:isolate}
+.flight-route {position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.flight-map {position:absolute;inset:0;display:block;width:100%;height:100%;fill:none}
+.flight-track {stroke:#e7a48952;stroke-width:1;stroke-dasharray:2 6}
+.flight-stations {fill:#1e1522;stroke:#e5a487a6;stroke-width:1}
+.flight-map--lit {clip-path:inset(0 0 var(--flight-mask,100%) 0)}
+.flight-halo {stroke:#d5855c38;stroke-width:5}
+.flight-trail {stroke:#e5a07cb5;stroke-width:1.35}
+.flight-probe {
+  display:block;position:absolute;inset:0 auto auto 0;
+  width:7px;height:7px;margin:-3.5px;border-radius:50%;
+  background:#ffe5cf;box-shadow:0 0 0 4px #d1836054,0 0 17px 4px #f29e73b5;
+  transform:translate3d(var(--flight-x,0px),var(--flight-y,0px),0);
+  opacity:var(--flight-probe,0);
+}
+.atelier:not([data-flight-ready]) .flight-route {display:none}
 .atelier .atelier-hero,
 .atelier .orbit-story,
 .atelier .choice,
@@ -891,3 +903,34 @@ body:has(.atelier) .quick{display:none}
 .atelier .finale-inner--simple {display:block;text-align:center;min-height:0}
 .atelier .finale-inner--simple .eyebrow {justify-content:center}
 @media(max-width:760px){.chapter-details{padding:.75rem .85rem}}
+
+
+/* Schematische Studiografiken: kein Planet, kein Ersatz-Label über dem Inhalt. */
+.offer-folio {
+  position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;
+  min-height:clamp(138px,17vw,224px);margin:0 0 1rem;border-radius:.65rem;
+  background:radial-gradient(ellipse at 68% 32%,#643a394f,transparent 58%),linear-gradient(145deg,#141119,#20141c 79%,#101015);
+  border:1px solid #ad7a675e;
+}
+.offer-folio::after {
+  content:"";position:absolute;inset:auto 0 0;height:1px;
+  background:linear-gradient(90deg,transparent 10%,#a65c44a6 38%,#e0a285be 62%,transparent 90%);
+}
+.folio-panel {
+  display:grid;align-content:center;gap:.45rem;width:43%;height:72%;
+  background:linear-gradient(143deg,#3b272b,#1d1720 76%);border:1px solid #c18a72;border-radius:.35rem;
+  box-shadow:0 17px 30px #09070db2;padding:clamp(.65rem,1.8vw,1.2rem);
+}
+.folio-panel b {height:clamp(19px,3.8vw,55px);background:linear-gradient(132deg,#6e4038,#dc9976 54%,#563231);border-radius:.15rem}
+.folio-panel span {height:2px;background:#a77c727d;width:81%}
+.folio-panel span:last-child{width:53%}
+.offer-folio--kompakt .folio-panel{transform:rotate(-7deg);width:45%}
+.offer-folio--praesenz .folio-panel {position:absolute;width:40%;transform:translateX(17%) rotate(9deg)}
+.offer-folio--praesenz .folio-panel--back {transform:translateX(-22%) rotate(-12deg);opacity:.6}
+.offer-folio--dynamik{grid-auto-flow:column;justify-content:center;gap:clamp(4px,1vw,12px)}
+.folio-slat {display:block;width:clamp(16px,3.6vw,50px);height:57%;background:linear-gradient(125deg,#4c2b31,#aa654f 43%,#e3a58a 55%,#5f3434);border:1px solid #d6987f80;transform:skewY(-13deg);box-shadow:0 14px 20px #0e090f90}
+.folio-slat:nth-child(2n){height:70%}.folio-slat:nth-child(3){height:80%}
+.offer-folio--erlebnis-3d svg {width:clamp(130px,50%,245px);height:auto;filter:drop-shadow(0 16px 9px #0c080e)}
+.atelier[data-universe-motion="off"] :is(.flight-map--lit,.flight-probe){display:none}
+@media(max-width:760px){.flight-track{stroke:#efb4976e}.flight-probe{width:5px;height:5px;margin:-2.5px}}
+@media(prefers-reduced-motion:reduce){.flight-map--lit,.flight-probe{display:none}}
