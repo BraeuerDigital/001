@@ -258,12 +258,12 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     await scrollToEl(page, "#erlebnis-3d", .3);
     await page.waitForTimeout(500);
     check(await page.locator(".hs-tipp").isVisible() && (await page.locator(".hs-tipp").innerText()) === "Dreh den Ring um.", "3D: Hinweis „Dreh den Ring um.“");
+    // Der Status wird im nächsten Bild gesetzt; mit Software-WebGL (CI) kann das dauern.
+    const statusIs = (re) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector(".hs-status").textContent), re.source, { timeout: 5000 }).then(() => true, () => false);
     await page.getByRole("button", { name: "Innenseite ansehen" }).click();
-    await page.waitForTimeout(400);
-    check(/Innenseite/.test(await page.locator(".hs-status").textContent()), "3D: „Innenseite ansehen“ dreht zur Gravur und meldet es");
+    check(await statusIs(/Innenseite/), "3D: „Innenseite ansehen“ dreht zur Gravur und meldet es");
     for (const v of ["Vorne", "Seite", "Zurücksetzen"]) await page.locator(".hs-steuerung").getByRole("button", { name: v, exact: true }).click();
-    await page.waitForTimeout(200);
-    check(/zurückgesetzt/.test(await page.locator(".hs-status").textContent()), "3D: Vorne, Seite, Zurücksetzen bedienbar");
+    check(await statusIs(/zurückgesetzt/), "3D: Vorne, Seite, Zurücksetzen bedienbar");
     await page.getByRole("radio", { name: "Kupfer" }).focus();
     await page.keyboard.press("ArrowRight");
     check(await page.getByRole("radio", { name: "Gelbgold" }).isChecked() && await page.locator(".hs-raum").getAttribute("data-material") === "gelbgold", "3D: Material per Pfeiltaste (Gelbgold)");
