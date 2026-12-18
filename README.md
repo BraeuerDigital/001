@@ -22,8 +22,8 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 │   ├── css/style.css      Designsystem (Farben als CSS-Variablen)
 │   ├── css/leistungen.css nur für die Leistungsseite
 │   ├── js/main.js         Menü, Header, Reveal, Schnellkontakt, Kontaktformular
-│   ├── js/leistungen.js   Leistungsseite: Angebotsvorschau, Dynamik-Demo, 3D-Steuerung, alte Sprungmarken
-│   ├── js/atelier-model.js  3D-Viewer (lokal gebündelt, wird erst auf Klick geladen)
+│   ├── js/leistungen.js   Leistungsseite „Die Handschrift“: Scroll-Erzählung, Beispielseiten, 3D-Bedienung, Zeichnen, alte Sprungmarken
+│   ├── js/handschrift-ring.js  Ring (three.js, lokal gebündelt aus scripts/handschrift, wird kurz vor dem Kapitel geladen)
 │   ├── img/               Bilder (WebP, OG-Bild als JPG)
 │   └── fonts/             Inter / Inter Display, lokal als WOFF2 (+ WOFF als Rückfall; SIL OFL, Lizenz liegt bei)
 ├── Dockerfile             nginx-unprivileged (Non-Root, Port 8080)
@@ -73,8 +73,8 @@ Jeder Push auf `main` oder `sliplane` sowie jeder Pull Request startet automatis
 - **Monatspreise ändern** (Core, Service, Focus): in `leistungen.html` an allen Stellen anpassen – Angebot (`.amt` in `.plan`), FAQ „Was kosten Hosting und Betreuung im Monat?“, Meta-/OG-Beschreibung, JSON-LD (`offers.price`) und die Schnellantwort „Was kostet es monatlich?“ (ab 27 € / ab 73 €) – außerdem `PLANS` in `tests/content-check.mjs`. `node tests/content-check.mjs` meldet jede vergessene Stelle.
 - **FAQ ändern:** Frage/Antwort im HTML **und** wortgleich im JSON-LD (`FAQPage`) anpassen. Die Inhaltsprüfung vergleicht beides.
 - **Kundenportal:** wird auf der Leistungsseite bewusst nicht beworben (nur „Kein Kundenportal“ bei Core). Erst wenn es einsatzbereit ist, Texte ergänzen und die Regel „Kundenportal nicht als verfügbar beworben“ in `tests/content-check.mjs` anpassen.
-- **Website-Angebote** (Kompakt, Präsenz, Dynamik, 3D-Erlebnis): ohne Projektpreise – Interessierte bekommen ein individuelles Angebot. Die Vorschau-Texte stehen in `assets/js/leistungen.js` (`CAPTIONS`).
-- **Atelier-Demos ändern:** Siehe [Originalszenen, WebGL und Bedienung](docs/ATELIER.md). Die vier Angebote zeigen unterschiedliche Ansichten an einer gemeinsamen Bühne.
+- **Website-Angebote** (Kompakt, Präsenz, Dynamik, 3D-Erlebnis): ohne Projektpreise – Interessierte bekommen ein individuelles Angebot. Die Texte stehen direkt in `leistungen.html`.
+- **Leistungsseite „Die Handschrift“ ändern:** Siehe [docs/ATELIER.md](docs/ATELIER.md) (Aufbau, Rückfälle, Ring und Bilder neu erzeugen).
 - **Alte Sprungmarken** (`#fundament`, `#auftritt`, `#wirkung`, `#umfang-…`, `#kundenportal`, `#vergleich`, `#kosten`, `#betreuung`) sind als unsichtbare Aliase in `leistungen.html` erhalten – nicht löschen, solange alte Links im Umlauf sind.
 - **Bilder austauschen:** Für Header-Logo, Footer-Logo, Slogan und Wasserzeichen gibt es verkleinerte Varianten (`-380`, `-500`, `-700`, `-1120` im Dateinamen), die per `srcset` ausgeliefert werden. Wird eines dieser Bilder ersetzt, die Varianten neu erzeugen oder das `srcset`-Attribut entfernen – sonst zeigen manche Geräte noch das alte Bild. Die Hero-Bilder haben bewusst keine Varianten: Durch `object-fit: cover` werden sie auch auf Smartphones breiter als der Bildschirm dargestellt, kleinere Dateien wären dort unscharf.
 - **Schnellkontakt-Leiste** (Anrufen / WhatsApp): Nummern oben in `assets/js/main.js` unter `CONFIG`. Leer lassen = Leiste bleibt aus.

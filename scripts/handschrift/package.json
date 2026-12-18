@@ -1,0 +1,12 @@
+{
+  "name": "braeuer-handschrift-ring",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "three": "0.187.0",
+    "esbuild": "0.28.2"
+  },
+  "scripts": {
+    "build": "esbuild ring.mjs --bundle --format=esm --minify --legal-comments=none \"--banner:js=/* Ring für leistungen.html. Enthält three.js (MIT, siehe LICENSE-three.txt). Quelle: scripts/handschrift */\" --outfile=../../assets/js/handschrift-ring.js"
+  }
+}
