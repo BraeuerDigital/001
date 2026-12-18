@@ -25,7 +25,7 @@ export const MATERIALS = {
 export const VIEWS = {
   vorne: { beta: 74, theta: 0, zoom: 1, focus: 0 },
   seite: { beta: 8, theta: 90, zoom: 1, focus: 0 },
-  innenseite: { beta: 52, theta: 0, zoom: 2.6, focus: 1 },
+  innenseite: { beta: 52, theta: 0, zoom: 3.3, focus: 1 },
   start: { beta: 40, theta: 76, zoom: 1, focus: 0 },
 };
 
@@ -253,9 +253,11 @@ export async function createStage(host, opts = {}) {
     const cut = k.cut;
     inner.normalScale.set(cut, cut);
     inner.aoMapIntensity = cut;
+    // Makro: die Innenseite liegt im Schatten der Schiene, etwas mehr Umgebungslicht
+    inner.envMapIntensity = lerp(2.1, 1, clamp((S.T - .6) / .35));
     if (engraving.setInk(clamp(k.ink))) inner.map.needsUpdate = true;
     const glowLocal = S.glowRun ? S.glowRun.t : k.glow;
-    if (glowLocal >= 0 && glowLocal <= 1.15) { engraving.setGlow(glowLocal, .1, 1); inner.emissiveIntensity = 1.6 * (S.glowRun ? S.glowRun.strength : 1); }
+    if (glowLocal >= 0 && glowLocal <= 1.15) { engraving.setGlow(glowLocal, .1, 1); inner.emissiveIntensity = 1.15 * (S.glowRun ? S.glowRun.strength : 1); }
     else if (inner.emissiveIntensity) { engraving.clearGlow(); inner.emissiveIntensity = 0; }
     // Licht: Spiegelung des Papiers wandert einmal über das Metall
     scene.environmentRotation.set(0, (k.env * 64 - 18) * RAD, 0);

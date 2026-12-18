@@ -68,7 +68,7 @@ for (const [id, [name, price]] of Object.entries(PLANS)) {
 const plans = L.slice(L.indexOf('id="monatlich"'), L.indexOf('id="faq"'));
 const pv = visible(plans);
 check((plans.match(/<article class="plan"/g) || []).length === 3, "genau drei öffentliche Monatsangebote");
-const compare = visible(L.slice(L.indexOf('<div class="plan-compare '), L.indexOf('<div class="plan-rules">')));
+const compare = visible(L.slice(L.indexOf('<div class="plan-compare'), L.indexOf('<div class="plan-rules">')));
 for (const value of ["Core", "Service", "Focus", "27 €", "73 €", "137 €", "Hosting + HTTPS", "Monatlicher Kurzcheck", "30 Min.", "75 Min.", "Gezielte Optimierung"]) {
   check(compare.includes(value), `Vergleichstabelle: ${value}`);
 }
@@ -80,32 +80,44 @@ const impressum = visible(read("impressum.html"));
 check(/Kleinunternehmerregelung/.test(impressum) ? /§ 19 UStG/.test(lv) : !/§ 19 UStG/.test(lv), "Umsatzsteuerhinweis passt zum Impressum");
 
 console.log("== Leistungsseite: Website-Angebote, Bereitstellung, Demos");
-const web = section(L, "websites");
-const offerIds = Object.keys(OFFERS);
-for (const [i, id] of offerIds.entries()) {
+// Website-Angebote: von der Orientierung bis zur Überleitung zu Hosting & Betreuung
+const web = L.slice(L.indexOf('id="websites"'), L.indexOf('id="bereitstellung"'));
+for (const id of Object.keys(OFFERS)) {
   const name = OFFERS[id];
-  const art = [...web.matchAll(/<article class="chapter([^"]*)" id="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)].find((m) => m[2] === id);
-  check(art?.[3]?.includes(`<h3 id="angebot-${id}">${name}</h3>`) && art[1].includes("flow-reverse") === (i % 2 === 1), `${name}: eigenes Kapitel, Spalten seitenversetzt`);
-  check(art && /class="o-for chapter-hook"/.test(art[3]) && /class="o-diff chapter-scope"/.test(art[3]) && /<details class="acc o-more">/.test(art[3]), `${name}: Einstieg und Details erst auf Wunsch`);
-  check(art && /<div class="chapter-details flow-side">/.test(art[3]) && art[3].includes(`kontakt.html?paket=${id === "erlebnis-3d" ? "3d" : id}#contact-form`), `${name}: eigener Leistungsumfang und Kontaktübergabe`);
+  const start = web.indexOf(`<article class="hs-kapitel`, web.indexOf(`id="${id}"`) - 120);
+  const art = web.slice(web.indexOf(`id="${id}"`), web.indexOf("</article>", web.indexOf(`id="${id}"`)));
+  check(start >= 0 && art.includes(`<h3 id="angebot-${id}">${name}</h3>`), `${name}: eigenes Kapitel mit Überschrift`);
+  check(/<p class="hs-umfang">/.test(art) && /<details class="acc hs-details">/.test(art), `${name}: Umfang sichtbar, Details erst auf Wunsch`);
+  check(art.includes(`kontakt.html?paket=${id === "erlebnis-3d" ? "3d" : id}#contact-form`), `${name}: eigener Anfrageweg mit Kontaktübergabe`);
 }
-for (const must of ["bis zu sechs Inhaltsabschnitten", "Eine gebündelte Korrekturrunde", "Bis zu sechs Inhaltsseiten mit Navigation", "Einfaches Anfrageformular", "Zwei gebündelte Korrekturrunden", "Standard für Betriebe mit mehreren Leistungen", "Bis zu drei individuell geplante Animationssequenzen oder Interaktionen", "Normale Hover-Effekte zählen nicht", "individuell kalkuliert", "mit statischer Alternative", "Individuelle Modellierung, weitere Szenen und Konfiguratoren", "Konzeption", "Individuelles, responsives Design", "Einpflegen gelieferter Texte und Bilder", "SEO-Grundlagen", "Funktionsprüfung und Livegang", "Komplette Texterstellung", "Aufwendige Bildbearbeitung", "Buchungssysteme und Shops", "Andere Sonderfunktionen", "individuelles Angebot"]) {
+check(visible(web).includes("Was kann eine Website für dich tun?") && (web.match(/<li><a href="#(kompakt|praesenz|dynamik|erlebnis-3d)"><strong>/g) || []).length === 4, "Orientierung: vier Angebote mit Unterscheidung");
+for (const must of ["bis zu sechs Inhaltsabschnitten", "Eine gebündelte Korrekturrunde", "Bis zu sechs Inhaltsseiten mit Navigation", "Einfaches Anfrageformular", "Zwei gebündelte Korrekturrunden", "Standard für Betriebe mit mehreren Leistungen", "Bis zu drei individuell geplante Animationssequenzen oder Interaktionen", "Normale Hover-Effekte zählen nicht", "individuell kalkuliert", "mit statischer Alternative", "Individuelle Modellierung, weitere Szenen und Konfiguratoren", "Konzeption", "Individuelles, responsives Design", "Einpflegen gelieferter Texte und Bilder", "SEO-Grundlagen", "Funktionsprüfung und Livegang", "Komplette Texterstellung", "Aufwendige Bildbearbeitung", "Buchungssysteme und Shops", "Andere Sonderfunktionen", "individuelles Angebot", "Bei allen vier dabei", "Separat kalkuliert", "Wenn sich bei dir etwas ändert, soll deine Website mitkommen."]) {
   check(visible(web).includes(must), `Website-Angebote: „${must}“`);
 }
 check(!/\d\s*(?:&nbsp;)?€/.test(web), "keine erfundenen Projektpreise bei den Website-Angeboten");
 check(lv.includes("Du entscheidest, wo deine Website läuft. Ich kann sie für dich hosten. Wenn du sie lieber selbst bereitstellst, bekommst du den Quellcode und ich helfe dir bei der Einrichtung. Dann brauchst du bei mir kein Hosting-Paket."), "Bereitstellung: Text wie vorgegeben");
 check(L.indexOf('id="bereitstellung"') < L.indexOf('id="monatlich"') && !/€/.test(section(L, "bereitstellung")), "Bereitstellung steht vor den Monatsangeboten und ohne Preis");
-check(!/class="(?:d3-frame|motion-panel|chapter-media|finale-orbit|copper-veil|copper-fan)|assets\/img\/kosmos\/|ORBIT ·|Glühenden Kern/i.test(L), "Keine Orbit-Vorschauen, Lichtschleier oder Abschlusskugel eingebunden");
-check(existsSync(ROOT + "assets/img/schmuck/kupferring-640.webp") && existsSync(ROOT + "assets/img/schmuck/kupferring-1200.webp") && (L.match(/class="offer-folio offer-folio--/g)||[]).length === 4, "Schmuckmotiv lokal in zwei Größen; vier Designstudien");
+check(!/class="(?:d3-frame|motion-panel|chapter-media|finale-orbit|copper-veil|copper-fan)|assets\/img\/kosmos\/|assets\/img\/atelier\/|atelier-model\.js|ORBIT ·|Glühenden Kern/i.test(L), "Keine Orbit-Vorschauen, alten Modelle oder Abschlusskugel eingebunden");
 check(["immersive-3d","dynamik-demo"].every(id => leistungenIds.has(id)), "Frühere Demo-Anker bleiben bei den Paketen erreichbar");
 check(["kapitel-kompakt","kapitel-praesenz","kapitel-dynamik","kapitel-3d","offer-preview"].every(id => leistungenIds.has(id)), "bisherige Kapitel- und Vorschauanker erhalten");
 check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
-for (const n of ["horizont", "horizont-1080", "horizont-mobil", "ursprung", "orbit-vorn", "orbit-seite", "orbit-kern", "orbit-himmel"]) check(existsSync(ROOT + "assets/img/kosmos/" + n + ".webp"), "Orbit-Designstudie lokal: " + n);
-check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/kosmos/orbit.glb"), "WebGL-Bundle und Orbit-Modell werden lokal bereitgestellt");
-check(!/stuhl|möbelatelier|assets\/img\/signatur\//i.test(L) && !/studio-stuhl/.test(readFileSync(ROOT + "assets/js/atelier-model.js", "utf8")), "Keine alten Stuhlmotive oder Modellreferenzen mehr");
-check(!/assets\/img\/atelier\//.test(L) && !/Raumlinie Nº|Rauchglas|Kupferskulptur|Kupferguss/.test(L), "Keine der alten Skulptur- oder Sockelansichten ist eingebunden");
-check(/id="core"[\s\S]*?class="btn ghost" href="kontakt\.html\?paket=core/.test(L) && /class="atelier-actions"><a class="btn"/.test(L), "Anfrage-Schaltflächen nutzen die unveränderten Startseiten-Klassen");
+check(!/stuhl|möbelatelier|assets\/img\/signatur\//i.test(L), "Keine alten Stuhlmotive");
+check(/id="core"[\s\S]*?class="btn ghost" href="kontakt\.html\?paket=core/.test(L) && /class="hs-aktionen"><a class="btn"/.test(L), "Anfrage-Schaltflächen nutzen die unveränderten Startseiten-Klassen");
 check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L), "keine externen Einbettungen");
+check(!/\sstyle="/.test(L), "keine Inline-Styles (CSP)");
+
+console.log("== Die Handschrift: Bilder, Ring, Zeichen");
+const imgRefs = [...new Set([...L.matchAll(/assets\/img\/[\w/.-]+\.webp/g)].map((m) => m[0]))];
+check(imgRefs.length > 0 && imgRefs.every((f) => existsSync(ROOT + f)), `alle eingebundenen Bilder liegen lokal vor (${imgRefs.length})`);
+check(["ansicht-vorne", "ansicht-seite", "ansicht-innen", "ansicht-fassung"].every((n) => L.includes(`assets/img/handschrift/${n}.webp`)), "Ohne WebGL: vier Ansichten des Rings");
+const LJS = read("assets/js/leistungen.js");
+check(existsSync(ROOT + "assets/js/handschrift-ring.js") && LJS.includes("handschrift-ring.js") && existsSync(ROOT + "assets/js/LICENSE-three.txt"), "Ring-Bundle lokal, wird nachgeladen; three.js-Lizenz liegt bei");
+check(existsSync(ROOT + "scripts/handschrift/ring.mjs") && existsSync(ROOT + "scripts/handschrift/package.json"), "Quelle des Rings liegt im Repository (scripts/handschrift)");
+check((L.match(/<path id="hs-schrift"/g) || []).length === 1 && (L.match(/href="#hs-schrift"/g) || []).length >= 5, "eine einzige Handschrift für Zettel, Atelierseite und Gravur");
+check(/Bitte keine Unterschrift/.test(L) && /nirgends gespeichert oder gesendet/.test(L), "Zeichnen: ausdrücklich keine Unterschrift, nichts wird gespeichert oder gesendet");
+check(!/localStorage|sessionStorage|indexedDB|document\.cookie|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|history\.(?:push|replace)State/.test(LJS), "Leistungsseite speichert und sendet keine Zeichendaten");
+check(!/\b(?:Kundenstimme|Testimonial|zufriedene Kunden|Bewertung)\b/i.test(lv), "keine erfundenen Kundenstimmen oder Referenzen");
+check(/<img src="assets\/img\/logo-header-380\.webp"/.test(section(L, "projektstart")), "Schlussbild mit dem originalen B-Monogramm");
 for (const id of ALIASES) check(leistungenIds.has(id), `alte Sprungmarke #${id} vorhanden`);
 
 console.log("== FAQ und strukturierte Daten");

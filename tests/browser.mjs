@@ -1,7 +1,7 @@
-// Browser-Tests gegen den laufenden Container (Playwright, Chromium).
-// Nutzung: BASE=http://localhost:8080 node tests/browser.mjs
+// Browser-Tests gegen den laufenden Container (Playwright, Chromium; lokal auch WebKit).
+// Nutzung: BASE=http://localhost:8080 node tests/browser.mjs   ·   BROWSER=webkit für WebKit
 // Screenshots landen in tests/screenshots/ (nicht versioniert).
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { mkdirSync } from "node:fs";
 
 const BASE = process.env.BASE || "http://localhost:8080";
@@ -14,6 +14,12 @@ const ok = (m) => { pass++; console.log(`  OK     ${m}`); };
 const bad = (m) => { fail++; console.log(`  FEHLER ${m}`); };
 const check = (cond, m) => (cond ? ok(m) : bad(m));
 
+// Ganzseitige Screenshots: mit Software-Grafik schafft Chromium nur rund 8 000 px Höhe am Stück.
+const shot = async (page, path) => {
+  const h = await page.evaluate(() => document.documentElement.scrollHeight * devicePixelRatio);
+  await page.screenshot({ path, fullPage: h < 8000, caret: "initial" });
+};
+
 // Ohne Animation scrollen (die Seite nutzt scroll-behavior: smooth)
 const scrollThrough = (page) => page.evaluate(async () => {
   for (let y = 0; y < document.documentElement.scrollHeight; y += 300) {
@@ -24,7 +30,10 @@ const scrollThrough = (page) => page.evaluate(async () => {
 });
 
 // Lokal ohne Playwright-Browser-Download: CHROME_PATH=/pfad/zu/chrome node tests/browser.mjs
-const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const engine = process.env.BROWSER === "webkit" ? webkit : chromium;
+// Software-WebGL, damit der Ring auch auf Servern ohne Grafikkarte geprüft wird
+const launchOptions = engine === chromium ? { ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } : {};
+const browser = await engine.launch(launchOptions);
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   console.log(`== ${vpName} ${viewport.width}×${viewport.height}`);
   const ctx = await browser.newContext({ viewport, reducedMotion: "no-preference" });
@@ -35,6 +44,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     page.on("console", (m) => {
       if (m.type() !== "error" && m.type() !== "warning") return;
       if (is404 && /status of 404/.test(m.text())) return; // gewollter 404-Status des Dokuments
+      if (/GL Driver Message/.test(m.text())) return; // Diagnose des Software-Grafiktreibers (SwiftShader), nicht der Seite
       problems.push(`console.${m.type()}: ${m.text()}`);
     });
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
@@ -51,7 +61,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(overflow <= 0, `${label} kein horizontaler Overflow (${overflow}px)`);
 
-    const imgs = await page.evaluate(() => [...document.images].map((i) => ({ src: i.currentSrc, alt: i.getAttribute("alt"), expected: !i.closest("[hidden]"), ok: i.complete && i.naturalWidth > 0, w: i.getAttribute("width"), h: i.getAttribute("height") })));
+    const imgs = await page.evaluate(() => [...document.images].map((i) => ({ src: i.currentSrc, alt: i.getAttribute("alt"), expected: !i.closest("[hidden]") && (i.checkVisibility ? i.checkVisibility() : true), ok: i.complete && i.naturalWidth > 0, w: i.getAttribute("width"), h: i.getAttribute("height") })));
     check(imgs.every((i) => i.alt !== null), `${label} alle Bilder haben alt-Attribut`);
     const broken = imgs.filter((i) => i.expected && !i.ok).map((i) => i.src);
     check(broken.length === 0, `${label} alle sichtbaren Bilder geladen ${broken.join(", ")}`);
@@ -65,7 +75,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 
     check(problems.length === 0, `${label} keine Konsolen-/CSP-/Netzwerkfehler${problems.length ? "\n         " + problems.join("\n         ") : ""}`);
 
-    await page.screenshot({ path: `tests/screenshots/${vpName}${path.replace(/[/.]/g, "_").replace(/^_$/, "_index")}.png`, fullPage: true });
+    await shot(page, `tests/screenshots/${vpName}${path.replace(/[/.]/g, "_").replace(/^_$/, "_index")}.png`);
     await page.close();
   }
 
@@ -73,7 +83,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 
   // Tastatur: erster Tab-Stopp ist der Skip-Link und wird sichtbar
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(engine === webkit ? "Alt+Tab" : "Tab"); // WebKit/Safari: Links per Alt+Tab
   const skip = await page.evaluate(() => { const a = document.activeElement; return a?.classList.contains("skip") && a.getBoundingClientRect().left >= 0; });
   check(skip, `${vpName} Skip-Link per Tab erreichbar und sichtbar`);
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
@@ -143,153 +153,185 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await ctx.close();
 }
 
-// Sternenhimmel ohne Finsternis oder Kometen: scrollgekoppelt und pausierbar.
-for (const width of [320,390,1440]) {
-  const life = await browser.newContext({viewport:{width,height:width<600?720:900},reducedMotion:"no-preference"});
-  const p = await life.newPage();
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  const hero = p.locator(".atelier-hero--eclipse");
-  const stars = hero.locator(".eclipse-stars");
-  check(await stars.isVisible() && await stars.locator("circle").count() > 50, width+"px: Sternenhimmel im Einstieg sichtbar");
-  check(await hero.locator(".eclipse-theatre,.eclipse-sun,.eclipse-moon,.eclipse-comet").count() === 0 && !/KUPFERFINSTERNIS/.test(await hero.textContent()), width+"px: Keine Finsternis oder Kometen im Einstieg");
-  check(await hero.evaluate(e => getComputedStyle(e).backgroundImage.includes("rgba(165, 91, 61")), width+"px: Weicher Kupferschein bleibt sichtbar");
-  check(await stars.evaluate(e=>e.getAnimations().some(a=>a.animationName==="eclipse-drift" && a.effect.getTiming().iterations===Infinity)), width+"px: Sterne bewegen sich sanft im Stand");
-  const veil = hero.locator(".hero-jewel");
-  const fold = veil.locator(".hero-jewel-photo");
-  check(await veil.isVisible() && await fold.evaluate(e=>e.decode().then(()=>e.naturalWidth>0,()=>false)), width+"px: Schmuckmotiv sichtbar");
-  const firstFold = await fold.evaluate(e => getComputedStyle(e).transform);
-  const runs = await fold.evaluate(e => e.getAnimations().some(a => a.effect.getTiming().iterations === Infinity));
-  check(runs && await p.waitForFunction(before => getComputedStyle(document.querySelector(".hero-jewel-photo")).transform !== before, firstFold,{timeout:3500}).then(()=>true,()=>false), width+"px: Schmuckmotiv bewegt sich im Stand");
-  check(await hero.locator(".atelier-actions a").first().isVisible() && await p.locator("video").count()===0, width+"px: Anfragewege sichtbar, kein Autoplay-Medium");
-  await p.evaluate(()=>scrollTo({top:185,behavior:"instant"}));
-  check(await p.waitForFunction(()=>parseFloat(document.querySelector(".atelier-hero--eclipse").style.getPropertyValue("--eclipse-drift"))<-16,null,{timeout:3500}).then(()=>true,()=>false), width+"px: Sterne bewegen sich beim ersten Scrollen mit");
-  await p.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
-  await hero.locator(".eclipse-toggle").click();
-  check(await p.locator(".atelier").getAttribute("data-universe-motion")==="off" && await stars.evaluate(e=>e.getAnimations().length===0) && await fold.evaluate(e=>e.getAnimations().length===0), width+"px: Sterne und Schmuckmotiv pausierbar");
-  await hero.getByRole("button",{name:"Bewegung fortsetzen"}).click();
-  check(await stars.evaluate(e=>e.getAnimations().length===1), width+"px: Bewegung fortsetzbar");
-  await p.evaluate(()=>scrollTo({top:document.querySelector("#faq").offsetTop,behavior:"instant"}));
-  check(await p.waitForFunction(()=>document.querySelector("#faq").style.getPropertyValue("--universe-stretch") && document.querySelector(".atelier").dataset.eclipseAway==="true",null,{timeout:3500}).then(()=>true,()=>false), width+"px: Die FAQ bewegt sich beim Scrollen, der ferne Einstieg pausiert");
-  for (const id of ["#bereitstellung","#monatlich","#faq"]) {
-    check(await p.locator(id).evaluate(e=>getComputedStyle(e).backgroundColor==="rgba(0, 0, 0, 0)"), width+"px: "+id+" bleibt Teil des Sternenhimmels");
-  }
-  await life.close();
-}
-{
-  const c=await browser.newContext({viewport:{width:390,height:720},reducedMotion:"reduce"});
-  const p=await c.newPage();
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  check(await p.locator(".eclipse-stars").isVisible() && await p.locator(".eclipse-stars").evaluate(e=>e.getAnimations().length===0) && await p.locator(".hero-jewel-photo").evaluate(e=>e.getAnimations().length===0) && !await p.locator(".eclipse-toggle").isVisible(), "Bei reduzierter Bewegung bleiben Sterne und Schmuckmotiv ruhig");
-  await p.locator(".orbit-cue").click();
-  check(new URL(p.url()).hash==="#websites", "Scroll-Hinweis führt zu den Angeboten");
-  check(await p.locator(".plan-sigil").count()===3, "Drei Monatsangebote mit je eigenem Orbit-Symbol");
-  await c.close();
-}
-
-// Paketwahl: Die entscheidenden Unterschiede sind auf schmalen Geräten direkt lesbar.
-for (const width of [320,390]) {
-  const c=await browser.newContext({viewport:{width,height:760},reducedMotion:"reduce",isMobile:true,hasTouch:true});
-  const p=await c.newPage();
-  await p.goto(BASE+"/leistungen.html#websites",{waitUntil:"domcontentloaded"});
-  const nav=p.locator(".chapter-nav");
-  const sectionLabels=p.locator(".chapter-nav a,.chapter-index,.chapter-details figcaption,.story-pages span,.atelier .eyebrow");
-  check(!((await sectionLabels.allTextContents()).some(text=>/\b0[1-9]\b|\b[1-9]\s*\/\s*[1-9]\b/.test(text))), width+"px: Paketwahl, Kapitel und Demos ohne Gliederungsnummern");
-  const clues = {"kompakt":"Alles auf einer Seite","praesenz":"Eigene Unterseiten","dynamik":"Animation & Interaktion","erlebnis-3d":"Drehbares 3D-Modell"};
-  for (const [id,label] of Object.entries(clues)){
-    const el=nav.locator(`[href="#${id}"] small`);
-    check(await el.isVisible() && (await el.textContent())===label && await el.evaluate(e=> e.scrollWidth<=e.clientWidth+1), width+"px: Paketunterschied lesbar: "+label);
-  }
-  await nav.locator('[href="#praesenz"]').tap();
-  check(new URL(p.url()).hash==="#praesenz" && (await p.locator('#praesenz .chapter-scope').textContent()).includes("eigene Seite für Workshops"), width+"px: Präsenz führt zur eigenen Unterseite");
-  await nav.locator('[href="#erlebnis-3d"]').tap();
-  check(new URL(p.url()).hash==="#erlebnis-3d" && await p.locator('#erlebnis-3d .chapter-scope').isVisible(), width+"px: 3D-Erlebnis führt zum beschriebenen 3D-Angebot");
-  await c.close();
-}
-
-// Die entfernten Motive werden weder gerendert noch geladen.
-for (const width of [390,1440]) {
-  const c=await browser.newContext({viewport:{width,height:820}});
-  const p=await c.newPage();
-  const old = [];
-  p.on("request", r => {if (/assets\/img\/kosmos|atelier-model\.js/.test(r.url())) old.push(r.url());});
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  for(const id of ["#kompakt","#praesenz","#dynamik","#erlebnis-3d","#projektstart"]){
-    await p.locator(id).scrollIntoViewIfNeeded();
-    check(await p.locator(id).isVisible(), width+"px: Abschnitt bleibt erreichbar: "+id);
-  }
-  check(await p.locator(".finale-orbit,.chapter-media,.motion-panel,.d3-start,.copper-veil,.copper-fan").count()===0, width+"px: Keine alten Planeten, Lichtschleier oder Abschlusskugel");
-  check(old.length===0, width+"px: Keine entfernten Bild- oder 3D-Ressourcen geladen");
-  check(await p.locator('#projektstart a[href="kontakt.html#contact-form"]').isVisible(), width+"px: Projektanfrage bleibt erhalten");
-  await c.close();
-}
-
-// The route crosses the whole page and follows both scroll directions.
-for (const width of [390,1440]) {
-  const ctx=await browser.newContext({viewport:{width,height:820}});
-  const p=await ctx.newPage();
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  await p.locator('[data-flight-ready="true"]').waitFor();
-  const route=p.locator(".flight-route");
-  const count=await route.locator(".flight-stations circle").count();
-  check(count===9, width+"px: Kupferbahn verbindet neun Stationen bis zum Kontakt");
-  const center=async id=>p.evaluate(id=>scrollTo({top:document.querySelector(id).getBoundingClientRect().top+scrollY-220,behavior:"instant"}),id);
-  const marker=async()=>route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-y")));
-  await center("#kompakt");
-  await p.waitForFunction(()=>getComputedStyle(document.querySelector(".flight-probe")).opacity==="1");
-  const first=await marker();
-  await center("#faq");
-  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))>a+500,first);
-  const last=await marker();
-  await center("#dynamik");
-  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))<a-500,last);
-  check(last>await marker() && await marker()>first,width+"px: Flugpunkt folgt nativem Scrollen vorwärts und rückwärts");
-  if (width===390) {
-    check(await route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-x"))<18),"Mobil: Kupferfaden bleibt außerhalb des Texts");
-    await p.emulateMedia({reducedMotion:"reduce"});
-    check(!await route.locator(".flight-map--lit").isVisible() && !await route.locator(".flight-probe").isVisible(),"Reduzierte Bewegung: nur die statische Flugbahn bleibt sichtbar");
-  }
-  await ctx.close();
-}
-
-// Leistungsseite: Angebotswahl, Details, alte Sprungmarken und Kontaktübergabe
+// Leistungsseite „Die Handschrift“: Inhalte, Bewegung, Bedienung, Rückfälle, Sprungmarken, Kontaktübergabe
 {
   console.log("== Leistungsseite");
-  const errorsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(x.message)); page.on("console", (m) => { if (m.type() === "error") e.push(m.text()); }); return e; };
+  const errorsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(x.message)); page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning" && !/GL Driver Message/.test(m.text())) e.push(m.text()); }); return e; };
+  const twoFrames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const scrollToEl = (page, selector, ratio = 0, offset = 0) => page.evaluate(([s, ratio, offset]) => {
+    const el = document.querySelector(s);
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY + el.offsetHeight * ratio + offset, behavior: "instant" });
+  }, [selector, ratio, offset]);
 
-  // Desktop: Angebote und Details mit Maus und Tastatur
-  const desk = await browser.newContext({ viewport: VIEWPORTS.desktop });
+  // Inhalte und Wege (Desktop)
+  const desk = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "no-preference" });
   let page = await desk.newPage();
   let errs = errorsOf(page);
+  const requests = [];
+  page.on("request", (r) => requests.push(r.url()));
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  check(await page.locator(".chapter:visible").count() === 4, "Vier eigenständige Website-Angebote im Lesefluss");
-  for (const [index, key] of ["kompakt", "praesenz", "dynamik", "erlebnis-3d"].entries()) {
-    const offer = page.locator("#" + key);
-    const copy = await offer.locator(".chapter-copy").boundingBox();
-    const media = await offer.locator(".chapter-details").boundingBox();
-    check(copy && media && (index % 2 ? media.x < copy.x : copy.x < media.x), `Desktop: ${key} hat die richtige Detailseite`);
-    const picture = offer.locator(".offer-folio img");
-    await picture.scrollIntoViewIfNeeded();
-    check(await picture.isVisible() && await picture.evaluate(e=>e.decode().then(()=>e.naturalWidth>0,()=>false)), `${key}: Schmuckstudie sichtbar und geladen`);
-    check(await offer.locator(".chapter-details .chapter-cta").isVisible(), `${key}: Anfrageweg im Leistungsumfang sichtbar`);
+  check((await page.locator("h1").innerText()).replace(/\s+/g, " ").trim() === "Dein Auftritt. Deine Wirkung.", "Auftakt: Überschrift „Dein Auftritt. Deine Wirkung.“");
+  check(await page.locator(".hs-kicker").first().innerText().then((t) => /Webdesign von Beatrice Bräuer/i.test(t)), "Auftakt: Kicker „Webdesign von Beatrice Bräuer“");
+  check((await page.locator(".hs-lead").innerText()).trim() === "Ich gestalte Websites, an denen Menschen erkennen, was deine Arbeit besonders macht.", "Auftakt: Leitsatz wörtlich");
+  check(await page.locator('.hs-aktionen a[href="#websites"]').innerText() === "Websites entdecken" && await page.locator('.hs-aktionen a[href="kontakt.html#contact-form"]').innerText() === "Projekt besprechen" && await page.locator('.hs-textlink[href="#monatlich"]').isVisible(), "Auftakt: Websites entdecken, Projekt besprechen, Textlink zu Hosting & Betreuung");
+  check(await page.locator(".hs-zettel .hs-tinte").first().isVisible(), "Auftakt: der Zettel mit der Handschrift ist sichtbar");
+  check((await page.locator("#hs-websites-titel").innerText()).trim() === "Was kann eine Website für dich tun?", "Orientierung: „Was kann eine Website für dich tun?“");
+  const names = await page.locator(".hs-kapitelnav strong").allInnerTexts();
+  check(names.join("|") === "Kompakt|Präsenz|Dynamik|3D-Erlebnis", "Orientierung: die vier Angebote mit Namen");
+  check(await page.locator(".hs-kapitelnav span:not(.alias):not(.hs-kapitelnav__linie)").count() === 4, "Orientierung: jede Wahl mit kurzer Unterscheidung");
+  for (const [id, paket] of [["kompakt", "kompakt"], ["praesenz", "praesenz"], ["dynamik", "dynamik"], ["erlebnis-3d", "3d"]]) {
+    check(await page.locator(`#${id} h3#angebot-${id}`).count() === 1 && await page.locator(`#${id} a[href="kontakt.html?paket=${paket}#contact-form"]`).count() === 1, `${id}: Überschrift und Anfrageweg (?paket=${paket})`);
+    check(await page.locator(`#${id} details.hs-details li`).count() >= 2, `${id}: Leistungsumfang im Aufklapper`);
   }
-  await page.locator('.chapter-nav a[href="#kompakt"]').press("Enter");
-  await page.waitForURL(/#kompakt$/);
-  check(await page.locator("#kompakt .chapter-copy").isVisible(), "Kompakt per Tastatur-Sprungmarke erreichbar");
-  const det = page.locator("#dynamik .o-more > summary");
-  await det.focus(); await page.keyboard.press("Enter");
-  check(await page.locator("#dynamik .o-more").evaluate((d) => d.open), "Details eines Angebots per Tastatur aufklappbar");
+  check(await page.locator(".hs-studie", { hasText: "Konzeptstudie · Schmuckatelier" }).count() >= 2, "Beispiele sind als „Konzeptstudie · Schmuckatelier“ gekennzeichnet");
+  check(await page.locator(".hs-wahl q").count() === 4 && await page.getByRole("heading", { name: "Bei allen vier dabei" }).count() === 1 && await page.getByRole("heading", { name: "Separat kalkuliert" }).count() === 1, "Entscheidungshilfe: vier Zitate, „Bei allen vier dabei“ und „Separat kalkuliert“");
+  check((await page.locator("#hs-nachstart-titel").innerText()).trim() === "Wenn sich bei dir etwas ändert, soll deine Website mitkommen.", "Überleitung zu Hosting & Betreuung");
+  check((await page.locator("#hs-finale-titel").innerText()).trim() === "Woran erkennt man deine Arbeit?" && await page.locator('#projektstart a[href="kontakt.html#contact-form"]').innerText() === "Projekt besprechen" && await page.locator(".hs-finale__name").innerText() === "Beatrice Bräuer", "Schlussbild: Frage, Projekt besprechen, Beatrice Bräuer");
+  check(await page.locator('.hs-finale__marke img[src="assets/img/logo-header-380.webp"]').count() === 1, "Schlussbild: das originale B-Monogramm mit Stern");
 
+  // Auftakt: aus dem Zettel wird beim Scrollen die erste Website
+  check(await page.evaluate(() => document.documentElement.classList.contains("hs-bewegt")), "Bewegte Fassung aktiv");
+  const heroAt = async (f) => { await page.evaluate((f) => { const h = document.querySelector(".hs-auftakt"); scrollTo({ top: (h.offsetHeight - innerHeight) * f, behavior: "instant" }); }, f); await page.waitForTimeout(250); return page.locator(".hs-papier").evaluate((e) => ({ falte: parseFloat(e.style.getPropertyValue("--falte")), site: parseFloat(e.style.getPropertyValue("--site-sicht")) })); };
+  const h0 = await heroAt(0), h5 = await heroAt(.55), h9 = await heroAt(.97);
+  check(h0.falte < -14 && h5.falte > h0.falte && h9.falte > -1, `Auftakt: der Zettel entfaltet sich mit dem Scrollen (${h0.falte} → ${h5.falte} → ${h9.falte})`);
+  check(h0.site < .05 && h9.site > .9, `Auftakt: die erste Website erscheint im Papier (${h9.site})`);
+  const h3 = await heroAt(.4);
+  check(h3.falte > h0.falte && h3.falte < h9.falte, "Auftakt: Rückwärtsscrollen faltet den Zettel wieder");
+
+  // Kapitelnavigation folgt in beide Richtungen
+  for (const id of ["kompakt", "praesenz", "dynamik", "erlebnis-3d", "dynamik", "praesenz", "kompakt"]) {
+    await scrollToEl(page, "#" + id, .5, -450);
+    const current = await page.waitForFunction((id) => document.querySelector(".hs-kapitelnav [aria-current=location]")?.hash === "#" + id && document.querySelector(".hs-dock").classList.contains("is-angedockt"), id, { timeout: 3000 }).then(() => true, () => false);
+    check(current, "Kapitelnavigation angedockt und synchron: " + id);
+  }
+  await scrollToEl(page, "#entscheidung");
+  check(await page.waitForFunction(() => !document.querySelector(".hs-dock").classList.contains("is-angedockt"), null, { timeout: 3000 }).then(() => true, () => false), "Kapitelnavigation löst sich nach den Angeboten");
+
+  // Kompakt: Desktop/Mobil und mitlaufende Beispielseite
+  await scrollToEl(page, "#kompakt", .15); await page.waitForTimeout(250);
+  const weg1 = await page.locator(".sa--onepager").evaluate((e) => parseFloat(e.style.getPropertyValue("--onepager-weg")) || 0);
+  await scrollToEl(page, "#kompakt", .55); await page.waitForTimeout(200);
+  const weg2 = await page.locator(".sa--onepager").evaluate((e) => parseFloat(e.style.getPropertyValue("--onepager-weg")) || 0);
+  check(weg2 > weg1 + 50, `Kompakt: die Beispielseite scrollt mit der Hauptseite (${weg1} → ${weg2}px)`);
+  await page.getByRole("button", { name: "Mobil", exact: true }).click();
+  await page.waitForTimeout(400);
+  const mobilW = await page.locator(".hs-fenster__flaeche").evaluate((e) => e.getBoundingClientRect().width);
+  check(await page.locator(".hs-fenster").getAttribute("data-format") === "mobil" && mobilW <= 392 && await page.locator(".sa--onepager .sa-menue").isVisible(), `Kompakt: Mobil-Ansicht bricht echt um (${Math.round(mobilW)}px, Menüsymbol)`);
+  await page.getByRole("button", { name: "Desktop", exact: true }).click();
+  await page.waitForTimeout(400);
+  check(await page.locator(".sa--onepager .sa-nav").isVisible(), "Kompakt: zurück zur Desktop-Ansicht");
+  await page.locator('.sa-nav a[href="#sa-kontakt"]').click(); await page.waitForTimeout(900);
+  check(await page.locator("#sa-kontakt").evaluate((e) => { const r = e.getBoundingClientRect(), f = document.querySelector(".hs-fenster__flaeche").getBoundingClientRect(); return r.top < f.bottom && r.bottom > f.top; }), "Kompakt: die Navigation der Beispielseite führt zum Abschnitt");
+  await page.locator("#sa-kontakt .sa-knopf").click();
+  check(await page.locator("#sa-hinweis-kompakt").isVisible() && /verschickt nichts/.test(await page.locator("#sa-hinweis-kompakt").innerText()), "Kompakt: „Termin anfragen“ zeigt nur einen Vorschau-Hinweis");
+
+  // Präsenz: Musterbuch mit Reitern, auch per Tastatur
+  await scrollToEl(page, ".hs-buch", 0, -120);
+  const tab = (name) => page.getByRole("tab", { name });
+  await tab("Kollektion").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(950);
+  check(await tab("Werkstatt").getAttribute("aria-selected") === "true" && await page.locator("#sa-werkstatt").isVisible() && await page.locator("#sa-kollektion").isHidden() && await page.evaluate(() => document.activeElement?.id === "reiter-werkstatt"), "Präsenz: Pfeiltaste blättert zur Werkstatt");
+  await page.keyboard.press("End"); await page.waitForTimeout(950);
+  check(await page.locator("#sa-anfertigung").isVisible() && await tab("Anfertigung").getAttribute("tabindex") === "0" && await tab("Kollektion").getAttribute("tabindex") === "-1", "Präsenz: Ende springt zur Anfertigung, Fokus wandert mit");
+  await page.keyboard.press("Home"); await page.waitForTimeout(950);
+  check(await page.locator("#sa-kollektion").isVisible() && await page.locator("#sa-anfertigung").isHidden(), "Präsenz: Pos1 blättert zurück zur Kollektion");
+  await tab("Anfertigung").click(); await page.waitForTimeout(950);
+  check(await page.locator("#sa-anfertigung .sa-zettel use").count() === 1, "Präsenz: Anfertigung zeigt die Vorlage in derselben Handschrift");
+
+  // Dynamik: mit und ohne Bewegung
+  await scrollToEl(page, "#dynamik", 0, 200);
+  check(await page.locator(".hs-modus").isVisible(), "Dynamik: Umschalter „Mit Bewegung / Ohne Bewegung“");
+  await page.getByRole("button", { name: "Ohne Bewegung" }).click();
+  await page.waitForTimeout(300);
+  check(await page.locator(".hs-raum").evaluate((e) => e.classList.contains("is-still")) && await page.locator(".hs-dynamik .hs-still").isVisible() && await page.locator(".hs-schritte").isHidden(), "Dynamik: „Ohne Bewegung“ zeigt das ruhige Bild");
+  await page.getByRole("button", { name: "Mit Bewegung" }).click();
+  await page.waitForTimeout(300);
+  check(await page.locator(".hs-schritte").isVisible() && await page.locator(".hs-wiederholen").count() === 1, "Dynamik: zurück zur Bewegung, Ablauf wiederholbar");
+
+  // 3D-Erlebnis: Ring, Ansichten, Material, Tastatur, eigenes Zeichen
+  await scrollToEl(page, "#erlebnis-3d", 0, 300);
+  const stageState = await page.waitForFunction(() => document.querySelector(".hs-raum").dataset.buehne, null, { timeout: 30000 }).then((h) => h.jsonValue(), () => "");
+  check(stageState === "bereit", `3D: der Ring ist geladen (${stageState || "nicht geladen"})`);
+  check(requests.some((u) => u.includes("/assets/js/handschrift-ring.js")), "3D: das Modell wird erst bei Bedarf nachgeladen");
+  if (stageState === "bereit") {
+    await scrollToEl(page, "#erlebnis-3d", .3);
+    await page.waitForTimeout(500);
+    check(await page.locator(".hs-tipp").isVisible() && (await page.locator(".hs-tipp").innerText()) === "Dreh den Ring um.", "3D: Hinweis „Dreh den Ring um.“");
+    await page.getByRole("button", { name: "Innenseite ansehen" }).click();
+    await page.waitForTimeout(400);
+    check(/Innenseite/.test(await page.locator(".hs-status").textContent()), "3D: „Innenseite ansehen“ dreht zur Gravur und meldet es");
+    for (const v of ["Vorne", "Seite", "Zurücksetzen"]) await page.locator(".hs-steuerung").getByRole("button", { name: v, exact: true }).click();
+    await page.waitForTimeout(200);
+    check(/zurückgesetzt/.test(await page.locator(".hs-status").textContent()), "3D: Vorne, Seite, Zurücksetzen bedienbar");
+    await page.getByRole("radio", { name: "Kupfer" }).focus();
+    await page.keyboard.press("ArrowRight");
+    check(await page.getByRole("radio", { name: "Gelbgold" }).isChecked() && await page.locator(".hs-raum").getAttribute("data-material") === "gelbgold", "3D: Material per Pfeiltaste (Gelbgold)");
+    await page.keyboard.press("ArrowRight");
+    check(await page.locator(".hs-raum").getAttribute("data-material") === "silber", "3D: Silber");
+    const regler = page.locator(".hs-regler input");
+    const before = await regler.inputValue();
+    await regler.focus(); for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
+    check(await regler.inputValue() !== before, "3D: Drehen per Tastatur über den Regler");
+    // Eigenes Zeichen
+    const storageBefore = await page.evaluate(() => localStorage.length + sessionStorage.length);
+    const urlBefore = page.url();
+    const reqBefore = requests.length;
+    await page.getByRole("button", { name: "Eigene Linie zeichnen" }).click();
+    const dlg = page.locator("#hs-zeichnen");
+    check(await dlg.evaluate((d) => d.open) && /Bitte keine Unterschrift/.test(await dlg.innerText()), "Zeichnen: Fenster öffnet mit dem Hinweis „Bitte keine Unterschrift“");
+    check(await dlg.getByRole("button", { name: "Auf den Ring übertragen" }).isDisabled(), "Zeichnen: Übertragen erst nach einem Strich");
+    const box = await dlg.locator("canvas").boundingBox();
+    const heart = [[.5, .85], [.3, .55], [.32, .25], [.45, .25], [.5, .4], [.55, .25], [.68, .25], [.7, .55], [.5, .85]];
+    await page.mouse.move(box.x + box.width * heart[0][0], box.y + box.height * heart[0][1]); await page.mouse.down();
+    for (const [x, y] of heart.slice(1)) await page.mouse.move(box.x + box.width * x, box.y + box.height * y, { steps: 6 });
+    await page.mouse.up();
+    await page.mouse.move(box.x + box.width * .8, box.y + box.height * .4); await page.mouse.down(); await page.mouse.move(box.x + box.width * .9, box.y + box.height * .45, { steps: 4 }); await page.mouse.up();
+    await dlg.getByRole("button", { name: "Rückgängig" }).click();
+    check(await dlg.getByRole("button", { name: "Auf den Ring übertragen" }).isEnabled(), "Zeichnen: Strich gezeichnet, Rückgängig entfernt nur den letzten");
+    await dlg.getByRole("button", { name: "Auf den Ring übertragen" }).click();
+    await page.waitForTimeout(300);
+    check(!await dlg.evaluate((d) => d.open) && await page.locator(".hs-raum").getAttribute("data-gravur") === "eigen" && await page.locator(".hs-original").isVisible(), "Zeichnen: das Zeichen steht auf der Innenseite, „Original wiederherstellen“ erscheint");
+    check(await page.evaluate(() => document.activeElement?.classList.contains("hs-original")), "Zeichnen: Fokus landet auf „Original wiederherstellen“");
+    check(requests.length === reqBefore && page.url() === urlBefore && await page.evaluate(() => localStorage.length + sessionStorage.length) === storageBefore, "Zeichnen: keine Anfrage, keine URL, kein Browser-Speicher");
+    await page.locator(".hs-original").click();
+    check(await page.locator(".hs-raum").getAttribute("data-gravur") === "original" && await page.locator(".hs-original").isHidden(), "Zeichnen: Original wiederhergestellt");
+    await page.getByRole("button", { name: "Eigene Linie zeichnen" }).click();
+    await dlg.getByRole("button", { name: "Kleines Herz" }).click();
+    check(await dlg.getByRole("button", { name: "Auf den Ring übertragen" }).isEnabled(), "Zeichnen: Vorlage „Kleines Herz“");
+    await dlg.getByRole("button", { name: "Neu beginnen" }).click();
+    check(await dlg.getByRole("button", { name: "Auf den Ring übertragen" }).isDisabled(), "Zeichnen: Neu beginnen leert die Fläche");
+    await dlg.getByRole("button", { name: "Stern" }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    check(!await dlg.evaluate((d) => d.open) && await page.locator(".hs-raum").getAttribute("data-gravur") === "original" && await page.evaluate(() => document.activeElement?.classList.contains("hs-zeichnen-oeffnen")), "Zeichnen: Escape bricht ab, nichts übertragen, Fokus zurück");
+  }
+
+  // Pause: alle Effekte stehen, die Stelle bleibt
+  await scrollToEl(page, "#praesenz", 0, -200);
+  await page.waitForTimeout(300);
+  const pause = page.locator(".hs-pause");
+  check(await pause.isVisible(), "Pause-Schalter sichtbar");
+  const anchorBefore = await page.locator("#praesenz").evaluate((e) => e.getBoundingClientRect().top);
+  await pause.click(); await page.waitForTimeout(300);
+  const anchorAfter = await page.locator("#praesenz").evaluate((e) => e.getBoundingClientRect().top);
+  check(await pause.getAttribute("aria-pressed") === "true" && !await page.evaluate(() => document.documentElement.classList.contains("hs-bewegt")) && /fortsetzen/.test(await pause.innerText()), "Pause hält alle Bewegungen an");
+  check(Math.abs(anchorAfter - anchorBefore) < 60, `Pause behält die Lesestelle (${Math.round(anchorBefore)} → ${Math.round(anchorAfter)}px)`);
+  check(await page.locator(".hs-raum").evaluate((e) => e.classList.contains("is-still")), "Pause: Dynamik zeigt das ruhige Bild");
+  await pause.click(); await page.waitForTimeout(300);
+  check(await page.evaluate(() => document.documentElement.classList.contains("hs-bewegt")), "Bewegung lässt sich fortsetzen");
+  check(!requests.some((u) => /atelier-model\.js|\/img\/kosmos\/|\/img\/atelier\//.test(u)), "Keine alten Modelle oder Bilder geladen");
   check(errs.length === 0, `Leistungsseite ohne Konsolenfehler ${errs.join(" | ")}`);
   await page.close();
 
-  // Alte Sprungmarken und direkte Links zu den Demos.
+  // Alte und neue Sprungmarken
   page = await desk.newPage();
-  for (const [hash, selector] of [["dynamik-demo", "#dynamik"], ["immersive-3d", "#erlebnis-3d"], ["kapitel-3d", "#erlebnis-3d"], ["offer-preview", "#pakete"]]) {
+  for (const [hash, selector] of [["websites", "#websites"], ["kompakt", "#kompakt"], ["praesenz", "#praesenz"], ["dynamik", "#dynamik"], ["erlebnis-3d", "#erlebnis-3d"], ["dynamik-demo", "#dynamik"], ["immersive-3d", "#erlebnis-3d"], ["kapitel-3d", "#erlebnis-3d"], ["kapitel-kompakt", "#kompakt"], ["offer-preview", "#pakete"], ["betreuung", "#monatlich"], ["faq", "#faq"]]) {
     await page.goto(BASE + "/leistungen.html#" + hash, { waitUntil: "networkidle" });
     const inView = await page.waitForFunction((target) => {
       const r = document.querySelector(target).getBoundingClientRect();
       return r.bottom > 72 && r.top < innerHeight;
-    }, selector, {timeout:3000}).then(() => true, () => false);
+    }, selector, { timeout: 3000 }).then(() => true, () => false);
     check(inView, `Sprungmarke #${hash} zeigt ihr Ziel`);
   }
   await page.goto(BASE + "/leistungen.html#auftritt", { waitUntil: "networkidle" });
@@ -300,15 +342,22 @@ for (const width of [390,1440]) {
   check(await page.locator("#umfang-focus").isVisible(), "alte Sprungmarke #umfang-wirkung öffnet den Umfang von Focus");
   await page.goto(BASE + "/leistungen.html#umfang-core", { waitUntil: "networkidle" });
   check(await page.locator("#umfang-core").isVisible(), "Sprungmarke #umfang-core öffnet den Umfang");
+  await page.goBack({ waitUntil: "networkidle" }); await page.waitForTimeout(500);
+  check(await page.locator("#umfang-focus").isVisible(), "Zurück im Verlauf: vorherige Sprungmarke wieder offen");
 
   // Kontaktübergabe (ohne echte Nachricht)
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await scrollThrough(page);
+  await page.goto(BASE + "/leistungen.html#monatlich", { waitUntil: "networkidle" });
   await page.click('#service button.plan-tile');
   await page.click('#umfang-service a.btn');
   await page.waitForURL(/kontakt\.html\?paket=service/);
   check((await page.inputValue("#message")).startsWith("Ich interessiere mich für das Monatsangebot Service."), "„Service anfragen“ belegt das Kontaktformular vor");
-  for (const [p, want] of [["praesenz", "das Website-Angebot Präsenz"], ["selbst", "die eigene Bereitstellung"], ["auftritt", "das Monatsangebot Service"], ["constructor", null]]) {
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  const cta3d = page.locator('#erlebnis-3d a[href="kontakt.html?paket=3d#contact-form"]');
+  await cta3d.scrollIntoViewIfNeeded(); await page.waitForTimeout(800); // Ring lädt nach, Bedienung erscheint
+  await cta3d.click();
+  await page.waitForURL(/kontakt\.html\?paket=3d/);
+  check((await page.inputValue("#message")).length > 10, "„3D-Erlebnis anfragen“ belegt das Kontaktformular vor");
+  for (const [p, want] of [["kompakt", "Kompakt"], ["praesenz", "das Website-Angebot Präsenz"], ["dynamik", "Dynamik"], ["3d", "3D"], ["core", "Core"], ["service", "Service"], ["focus", "Focus"], ["selbst", "die eigene Bereitstellung"], ["auftritt", "das Monatsangebot Service"], ["constructor", null]]) {
     await page.goto(BASE + `/kontakt.html?paket=${p}`, { waitUntil: "networkidle" });
     const v = await page.inputValue("#message");
     check(want ? v.includes(want) : v === "", `Kontakt ?paket=${p}: ${want ? "vorbelegt" : "ignoriert"}`);
@@ -316,28 +365,83 @@ for (const width of [390,1440]) {
   await page.close();
   await desk.close();
 
-  // Mobil mit Touch: Angebote und Details direkt erreichbar
-  const mob = await browser.newContext({ viewport: VIEWPORTS.mobil, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-  page = await mob.newPage();
+  // Reduzierte Bewegung: ruhige Fassung, Ring trotzdem bedienbar
+  const calm = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "reduce" });
+  page = await calm.newPage();
   errs = errorsOf(page);
   await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  for (const key of ["kompakt", "praesenz", "dynamik", "erlebnis-3d"]) {
-    const link = page.locator(`.chapter-nav a[href="#${key}"]`);
-    await link.scrollIntoViewIfNeeded(); await link.tap();
-    await page.waitForURL(new RegExp(`#${key}$`));
-    const text = await page.locator(`#${key} .chapter-copy`).boundingBox();
-    const media = await page.locator(`#${key} .chapter-details`).boundingBox();
-    check(text && media && media.y > text.y && Math.abs(media.x - text.x) < 3, `Mobil: ${key} per Tap erreichbar, Details folgen dem Text`);
+  check(!await page.evaluate(() => document.documentElement.classList.contains("hs-bewegt")) && await page.locator(".hs-pause").isHidden(), "Reduzierte Bewegung: keine bewegte Fassung, kein Pause-Schalter nötig");
+  check(await page.locator(".hs-papier").evaluate((e) => e.style.getPropertyValue("--falte") === ""), "Reduzierte Bewegung: der Zettel bleibt ruhig");
+  await scrollToEl(page, "#dynamik");
+  check(await page.locator(".hs-dynamik .hs-still").isVisible() && await page.locator(".hs-modus").isHidden(), "Reduzierte Bewegung: Dynamik als ruhiges Bild");
+  await scrollToEl(page, "#erlebnis-3d");
+  const calmStage = await page.waitForFunction(() => document.querySelector(".hs-raum").dataset.buehne, null, { timeout: 30000 }).then((h) => h.jsonValue(), () => "");
+  check(calmStage === "bereit" ? await page.getByRole("button", { name: "Innenseite ansehen" }).isVisible() : await page.locator(".hs-ansichten").isVisible(), "Reduzierte Bewegung: der Ring (oder die Galerie) bleibt erreichbar");
+  check(errs.length === 0, `Reduzierte Bewegung ohne Konsolenfehler ${errs.join(" | ")}`);
+  await calm.close();
+
+  // Ohne WebGL: Galerie statt Ring
+  const noGl = await engine.launch(engine === chromium ? { ...launchOptions, args: ["--disable-webgl", "--disable-3d-apis"] } : launchOptions);
+  const ngCtx = await noGl.newContext({ viewport: VIEWPORTS.desktop });
+  page = await ngCtx.newPage();
+  errs = errorsOf(page);
+  await page.goto(BASE + "/leistungen.html#erlebnis-3d", { waitUntil: "networkidle" });
+  const ngState = await page.waitForFunction(() => document.querySelector(".hs-raum").dataset.buehne, null, { timeout: 20000 }).then((h) => h.jsonValue(), () => "");
+  if (engine === chromium) {
+    check(ngState === "ohne-webgl" && await page.locator(".hs-ansichten img").count() === 4 && await page.locator(".hs-ansichten").isVisible() && await page.locator(".hs-steuerung").isHidden(), "Ohne WebGL: vier Ansichten des Rings statt 3D, keine toten Bedienelemente");
+    const ngImgs = await page.locator(".hs-ansichten img").evaluateAll((imgs) => Promise.all(imgs.map((i) => { i.scrollIntoView(); return i.decode().then(() => i.naturalWidth > 0, () => false); })));
+    check(ngImgs.every(Boolean), "Ohne WebGL: Ansichten geladen");
+    await scrollToEl(page, "#dynamik");
+    check(await page.locator(".hs-dynamik .hs-still").isVisible(), "Ohne WebGL: Dynamik als ruhiges Bild");
   }
+  check(errs.length === 0, `Ohne WebGL ohne Konsolenfehler ${errs.join(" | ")}`);
+  await noGl.close();
+
+  // Ohne JavaScript: alles lesbar, keine toten Bedienelemente
+  const noJs = await browser.newContext({ viewport: VIEWPORTS.desktop, javaScriptEnabled: false });
+  page = await noJs.newPage();
+  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+  check(await page.locator("#sa-kollektion").isVisible() && await page.locator("#sa-werkstatt").isVisible() && await page.locator("#sa-anfertigung").isVisible() && await page.locator(".hs-reiter").isHidden(), "Ohne JavaScript: alle drei Seiten des Musterbuchs untereinander");
+  check(await page.locator(".hs-ansichten").isVisible() && await page.locator(".hs-steuerung").isHidden() && await page.locator(".hs-umschalter").isHidden() && await page.locator(".hs-modus").isHidden(), "Ohne JavaScript: Galerie statt 3D, keine toten Schalter");
+  check(await page.locator(".hs-dynamik .hs-still").isVisible() && await page.locator(".hs-schritte li").count() === 3, "Ohne JavaScript: Dynamik-Schritte und ruhiges Bild");
+  check(await page.locator(".plan-more:visible").count() === 3, "Ohne JavaScript: alle Monatsangebote vollständig");
+  await noJs.close();
+
+  // Mobil mit Touch
+  const mob = await browser.newContext({ viewport: VIEWPORTS.mobil, hasTouch: true, isMobile: engine === chromium, deviceScaleFactor: 2 });
+  page = await mob.newPage();
+  errs = errorsOf(page);
+  await page.goto(BASE + "/leistungen.html#websites", { waitUntil: "networkidle" });
+  for (const key of ["kompakt", "praesenz", "dynamik", "erlebnis-3d"]) {
+    await page.goto(BASE + "/leistungen.html#websites", { waitUntil: "networkidle" });
+    const link = page.locator(`.hs-kapitelnav a[href="#${key}"]`);
+    await link.tap();
+    await page.waitForURL(new RegExp(`#${key}$`));
+    await page.waitForTimeout(600);
+    // Beim 3D-Erlebnis stehen auf dem Handy zuerst Ring und Bedienung, der Text folgt darunter.
+    const h = await page.locator(key === "erlebnis-3d" ? ".hs-innen" : `#angebot-${key}`).boundingBox();
+    check(h && h.y > 40 && h.y < 844, `Mobil: ${key} per Tap erreichbar (${Math.round(h?.y)}px)`);
+  }
+  check(await page.locator(".hs-buehne").evaluate((e) => getComputedStyle(e).touchAction).then((t) => /pan-y/.test(t)), "Mobil: senkrechtes Wischen über dem Ring scrollt die Seite");
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   await page.waitForTimeout(900);
   const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(ov <= 0, `Mobil: alle Details offen ohne horizontalen Overflow (${ov}px)`);
-  await page.screenshot({ path: "tests/screenshots/mobil_leistungen_alles_offen.png", fullPage: true });
   check(errs.length === 0, `Mobil ohne Konsolenfehler ${errs.join(" | ")}`);
+  await shot(page, "tests/screenshots/mobil_leistungen_alles_offen.png"); // erst danach: WebKit meldet Playwrights Screenshot-Stil als CSP-Verstoß
   await mob.close();
 
-
+  // Sehr schmal und quer
+  for (const viewport of [{ width: 320, height: 700 }, { width: 844, height: 390 }]) {
+    const ctx = await browser.newContext({ viewport, hasTouch: true });
+    const p = await ctx.newPage();
+    const e = errorsOf(p);
+    await p.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
+    await scrollThrough(p);
+    const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(o <= 0 && e.length === 0, `${viewport.width}×${viewport.height}: kein Overflow, keine Fehler (${o}px) ${e.join(" | ")}`);
+    await ctx.close();
+  }
 }
 
 // Ohne JavaScript: alle Inhalte sichtbar; Schriften werden als WOFF2 geladen
@@ -360,69 +464,6 @@ for (const width of [390,1440]) {
   const fonts = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name).filter((n) => /\/fonts\//.test(n)));
   check(fonts.length > 0 && fonts.every((n) => n.endsWith(".woff2")), `Schriften als WOFF2 geladen (${fonts.map((n) => n.split("/").pop()).join(", ")})`);
   await ctx2.close();
-}
-
-// Scroll-Erzählung: Browser behält Scroll-Steuerung; beide Leserichtungen funktionieren.
-{
-  console.log("== Scroll-Erzählung");
-  const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "no-preference" });
-  const page = await ctx.newPage();
-  const cues = ["kompakt", "praesenz", "dynamik", "erlebnis-3d"];
-  const homeStyle = await ctx.newPage();
-  await homeStyle.goto(BASE + "/", {waitUntil:"networkidle"});
-  const buttonStyle = (node) => {
-    const s = getComputedStyle(node);
-    return [s.borderRadius,s.borderColor,s.color,s.backgroundImage,s.boxShadow];
-  };
-  const buttonBase = await homeStyle.locator(".hero .btn").first().evaluate(buttonStyle);
-  await homeStyle.close();
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await page.locator('#core button.plan-tile').click();
-  const planButton = page.locator('#umfang-core .btn');
-  const serviceStyle = await planButton.evaluate(buttonStyle);
-  check(JSON.stringify(buttonBase) === JSON.stringify(serviceStyle) && serviceStyle[0] === "18px", "Originaler Startseiten-Button im Monatsangebot, inklusive Kupfer-Glow");
-  await planButton.hover();
-  check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#umfang-core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
-  await page.evaluate(() => scrollTo({top:240,behavior:"instant"}));
-  check(await page.waitForFunction(() => parseFloat(document.querySelector(".atelier-hero").style.getPropertyValue("--hero-copy-offset")) < -10,null,{timeout:3000}).then(() => true, () => false), "Der Einstiegstext bewegt sich schon vor dem ersten Kapitel");
-  check(await page.locator(".atelier-finale img").count() === 0, "Kein Sockel- oder B-Motiv im Abschluss");
-  const center = async (target, ratio) => target.evaluate((el, y) => {
-    document.activeElement?.blur();
-    const desired = el.getBoundingClientRect().top + scrollY + el.offsetHeight / 2 - innerHeight * y;
-    scrollTo({top: desired, behavior:"instant"});
-    return Math.abs(scrollY - desired) < 3;
-  }, ratio);
-  const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  for (const key of [...cues, ...cues.slice(0, -1).reverse()]) {
-    const passed = await center(page.locator("#" + key), .53);
-    const current = await page.waitForFunction((id) => document.querySelector(".chapter-nav [aria-current=location]")?.hash === "#" + id, key, {timeout:3000}).then(() => true, () => false);
-    check(passed && current, "Scroll synchronisiert in beide Richtungen: " + key);
-  }
-  for (const key of ["kompakt","praesenz","dynamik","erlebnis-3d","bereitstellung","monatlich","vergleich","faq"]) {
-    const target = page.locator(`#${key}.flow-grid, #${key} .flow-grid`).first();
-    await center(target,.75); await page.evaluate(twoFrames);
-    const before = await target.locator(".flow-copy").evaluate(e => getComputedStyle(e).transform);
-    await center(target,.31); await page.evaluate(twoFrames);
-    const after = await target.locator(".flow-copy").evaluate(e => getComputedStyle(e).transform);
-    check(before !== "none" && after !== "none" && before !== after, `Text bewegt sich tatsächlich mit dem Scrollen: ${key}`);
-  }
-  await ctx.close();
-
-  for (const [name, options] of [["reduzierte Bewegung", { reducedMotion:"reduce" }], ["ohne JavaScript", {javaScriptEnabled:false}]]) {
-    const still = await browser.newContext({viewport:VIEWPORTS.desktop,...options});
-    const p = await still.newPage();
-    await p.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-    check(await p.locator(".chapter-copy").first().evaluate(e => getComputedStyle(e).transform) === "none" || !options.reducedMotion && await p.locator(".chapter-copy").first().evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m42 === 0), name + ": Text bleibt statisch");
-    check(await p.locator(".chapter-details:visible").count() === 4 && await p.locator(".chapter:visible").count() === 4, name + ": alle Kapitel und Angebotsdetails normal erreichbar");
-    await still.close();
-  }
-
-  const mobile = await browser.newContext({viewport:VIEWPORTS.mobil,hasTouch:true,isMobile:true});
-  const m = await mobile.newPage();
-  await m.goto(BASE + "/leistungen.html#websites", { waitUntil: "networkidle" });
-  check(await m.locator(".chapter-details:visible").count() === 4, "Mobil: vier Angebotsdetails im Lesefluss");
-  check(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobil: kein horizontaler Überlauf in der Erzählung");
-  await mobile.close();
 }
 
 // Monthly prices: touch and keyboard use the same accessible disclosure buttons.
