@@ -1,72 +1,32 @@
-# Bräuer.Digital Leistungsseite: Die Handschrift
+# Bräuer.Digital Leistungsseite
 
-Die Leistungsseite erzählt alle vier Website-Angebote an einem einzigen Beispiel: der Konzeptstudie für ein Schmuckatelier. Ein handgeschriebenes „Für dich.“ zieht sich durch die ganze Seite. Es steht zuerst auf einem gefalteten Zettel. Dann wird es zur ersten Website und wird in der Dynamik-Studie auf den Ring graviert. Im 3D-Erlebnis findet man es auf der Innenseite des Rings wieder.
+## Orbit
 
-Alle Preise, Leistungsumfänge, Monatsangebote, der Vergleich, die FAQ, das JSON-LD und die alten Sprungmarken sind unverändert. `tests/content-check.mjs` prüft das bei jedem Lauf.
+Die Designstudie Orbit ersetzt das bisherige Möbelmotiv: Ein dunkler, kupfergeäderter Kern schwebt zwischen unterschiedlich geneigten Kupferbahnen. Der Himmel liegt in mehreren Tiefen, damit Sterne und Nebel beim Scrollen unterschiedlich schnell ziehen. Die Seite führt vom ersten Blick über die verschiedenen Leistungsstufen bis zum frei drehbaren Objekt. Die bestehende Bräuer.Digital-Typografie, die Kupfer-Buttons, alle Preise sowie die drei Monatskarten und ihr Vergleich bleiben erhalten.
 
-## Aufbau
+## Kupferfinsternis
 
-| Abschnitt | Was passiert | Ohne Bewegung / ohne JavaScript |
-|---|---|---|
-| Auftakt `#auftakt` | Der Zettel entfaltet sich beim Scrollen. Ein Kupferreflex läuft entlang der Schrift. Aus dem Papier wird die erste Seite des Ateliers. | Gefalteter Zettel, ruhig |
-| Orientierung `#websites`, `#pakete` | Vier Angebote mit Unterscheidung. Die Liste dockt als Kapitelnavigation an: breit oben neben dem Logo, schmal unten. | Liste im Lesefluss |
-| Kompakt `#kompakt` | Onepager im Fenster mit echtem Umbruch per Container Query (Desktop/Mobil). Die Beispielseite scrollt mit der Hauptseite. | Ganze Beispielseite sichtbar |
-| Präsenz `#praesenz` | Musterbuch mit drei Reitern (Kollektion, Werkstatt, Anfertigung). Die Seiten blättern an einer gemeinsamen Falz. | Drei Seiten untereinander |
-| Dynamik `#dynamik` | Makro in drei Schritten: Spur, Streiflicht, ganzes Stück. Umschalter „Mit/Ohne Bewegung“ und „Ablauf wiederholen“. | Ruhiges Produktbild |
-| Austritt | Der Ring steigt aus dem Fenster der Produktseite. Die Seite kippt zur Tischfläche, Stein und Band werden dabei von der Seitenkante verdeckt. | entfällt |
-| 3D-Erlebnis `#erlebnis-3d` | Ring drehen (Maus, Touch, Regler, Tasten), Ansichten Vorne/Seite/Innenseite/Zurücksetzen, Kupfer/Gelbgold/Silber, Zoom, eigenes Zeichen gravieren | Galerie mit vier Ansichten |
-| Entscheidung, Hosting, FAQ | Inhalte unverändert, neu gesetzt | – |
-| Schlussbild `#projektstart` | Die Kupferlinie endet am Stern des B-Monogramms | – |
+Die Finsternis ist eine eigene Szene aus getrennten Himmels-, Korona-, Sonnen- und Mondschichten statt eines statischen Hero-Fotos. Schon beim Öffnen atmet die Korona, der Mond driftet leicht und Kupferspuren kreuzen den Sternenhimmel. Beim Scrollen zieht der Mond aus der Silhouette, während Sonne, Sterne und Text verschiedene Wege zurücklegen. Der zusammenhängende Sternenhimmel, kupferne Lichtlinien und die gestaffelte Bewegung führen durch alle vier Angebotskapitel, Bereitstellung, Monatsangebote, Vergleich, FAQ und Abschluss. Inhalte und Preise ändern sich nicht.
 
-Die Pause unten links (schmal: oben rechts über Zettel und Ring) hält alle Effekte an und behält die Lesestelle. Bei „Bewegung reduzieren“ im System startet die Seite sofort in der ruhigen Fassung. Der Ring bleibt trotzdem bedienbar.
+Die Bewegung respektiert die Systemeinstellung für reduzierte Bewegung und lässt sich im Einstieg auch direkt pausieren und fortsetzen. Die Szene bleibt dabei sichtbar und alle Links und Demos bleiben bedienbar. Unterhalb des Einstiegs werden nicht sichtbare Daueranimationen der ersten Szene pausiert; ohne JavaScript bleibt die Seite statisch nutzbar.
 
-## Eigenes Zeichen
+## Bewegung und Bedienbarkeit
 
-Das Zeichenfenster bittet ausdrücklich um ein kleines Zeichen und nicht um eine Unterschrift. Striche liegen nur im Arbeitsspeicher. Es gibt keinen Upload und keine Speicherung in URL, Formular, Browser-Speicher oder Protokollen. Beim Schließen wird die Fläche geleert. Vorlagen: kleines Herz, Stern und „Für dich.“. „Original wiederherstellen“ setzt die Gravur zurück.
+- Kompakt, Präsenz, Dynamik und 3D-Erlebnis haben je eine eigene Bildfläche und einen eigenen Kontaktlink. Auf breiten Viewports wechseln Bild und Text ihre Seite. Auf kleinen Viewports steht zuerst der Text und direkt darunter das Bild; die DOM- und Tab-Reihenfolge bleiben überall gleich.
+- Text, Bild und Kupferlinie folgen dem Scrollen in beide Richtungen. Dasselbe Textraster reicht von der Angebotsübersicht über die Bereitstellung, Monatsangebote, den Vergleich und die FAQ bis zum Abschluss. Die Seite überschreibt keine Scroll-Gesten. Bei reduzierter Bewegung oder ohne JavaScript bleiben alle Kapitel statisch sichtbar.
+- Die Dynamik-Studie wechselt beim Scrollen vom Orbit zur Seitenperspektive und zum Kern. Wer die Tasten nutzt, behält die gewählte Perspektive; die drei Tasten funktionieren auch mit reduzierter Bewegung.
+- Das lokale 3D-Modell wird erst per Klick geladen. Drehen und Zoomen funktionieren mit Maus, Touch und Tastatur. Ohne WebGL bleibt die gerenderte Orbit-Ansicht sichtbar.
 
-## Ring und Bilder neu erzeugen
-
-Der Ring ist parametrisch in `scripts/handschrift/` beschrieben:
-
-- `geometry.mjs`: Band, Zarge, Galerie, Stein im Treppenschliff
-- `textures.mjs`: Studiolicht, Gravur aus dem Handschrift-Pfad, Produktseite
-- `ring.mjs`: Bühne, Zeitachse, Bedienung
+## Reproduzierbare Assets
 
 ```bash
-cd scripts/handschrift && npm install && npm run build   # schreibt assets/js/handschrift-ring.js
+blender -b -t 8 -P scripts/kosmos/orbit.py -- /tmp/bd-kosmos
+python scripts/kosmos/posters.py /tmp/bd-kosmos
+(cd scripts/atelier && npm install && ./node_modules/.bin/esbuild model.mjs --bundle --format=esm --minify --outfile=../../assets/js/atelier-model.js)
 ```
 
-Die Handschrift steht einmal als `<path id="hs-schrift">` in `leistungen.html`. Zettel, Atelierseiten und Gravur lesen denselben Pfad.
+Die Poster benötigen NumPy, Pillow und SciPy. Das GLB speichert die Obsidian- und Kupferzeichnung direkt als Scheitelpunktfarben. Dadurch sind keine zusätzlichen Texturen oder Änderungen der Content Security Policy notwendig. Dieselbe Geometrie liegt den Standbildern zugrunde. WebP-Bilder, Modell und Viewer-Bundle werden vom gleichen Host ausgeliefert.
 
-Die WebP-Bilder in `assets/img/handschrift/` sind Standbilder desselben Modells:
+## Flugbahn
 
-- Poster: `produktseite-*`
-- Galerie ohne WebGL: `ansicht-*`
-- Kollektion und Werkstatt
-
-Sie wurden mit Playwright aus `createStage(..., { preserve: true })` und `stage.snapshot()` gerendert. Es gibt keine externen Dienste und keine kostenpflichtigen Generierungen.
-
-## Technik
-
-- Statisch, keine Abhängigkeiten zur Laufzeit. three.js ist mit esbuild gebündelt (MIT, `assets/js/LICENSE-three.txt`). Das Bundle wird erst kurz vor dem Kapitel per `import()` geladen.
-- Strenge CSP ohne Ausnahme: keine Inline-Styles, Werte nur über CSSOM (`style.setProperty`).
-- Bild nur bei Bedarf (render on demand), pausiert außerhalb des Sichtfelds und im Hintergrund-Tab. Bei Kontextverlust oder ohne WebGL2 erscheint die Galerie.
-- Waagrechtes Ziehen dreht. Senkrechtes Wischen bleibt auf Touch-Geräten beim Seitenscrollen (`touch-action: pan-y`).
-
-## Prüfen
-
-```bash
-node tests/content-check.mjs
-BASE=http://localhost:8080 node tests/browser.mjs                 # Chromium
-BASE=http://localhost:8080 BROWSER=webkit node tests/browser.mjs  # WebKit (lokal)
-```
-
-## Nicht mehr eingebunden
-
-Diese Dateien gehörten zur früheren Orbit- und Kupferfinsternis-Fassung. Die Seite lädt sie nicht mehr. Sie liegen noch im Repository und können bei Gelegenheit entfernt werden:
-
-- `assets/js/atelier-model.js`
-- `assets/img/kosmos/`
-- `assets/img/atelier/`
-- `scripts/atelier/`
-- `scripts/kosmos/`
+Eine Kupferspur verbindet neun tatsächliche Positionen vom Angebotseinstieg bis zum Kontakt. Der Leuchtpunkt und die gezeichnete Spur folgen der nativen Scrollposition vorwärts und rückwärts. Bei Layoutänderungen, etwa geöffneten Monatsdetails oder FAQ, werden die Koordinaten neu gemessen. Auf kleinen Bildschirmen wird die Spur am Rand gezeichnet, getrennt von Text und Aktionen. Bei Bewegungsreduktion oder Pause bleibt nur die statische Spur. Die Vorschauen verwenden eigene Lichttöne; die Kontaktsektion schließt visuell mit einer neu gezeichneten Glut ab.
