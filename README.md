@@ -6,6 +6,7 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 
 | Dokument | Inhalt |
 |---|---|
+| [Release-Kandidat Leistungsseite 02.01.2027](docs/LEISTUNGSSEITE-RELEASE-2027.md) | Kontaktübergabe, SEO/GEO, Sicherheit und Messwerte |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Schritt-für-Schritt: Sliplane, Domain, Cloudflare, Rollback |
 | [PRODUCTION-CHECKLIST.md](PRODUCTION-CHECKLIST.md) | Go-Live-Checkliste zum Abhaken |
 | [MIGRATION-REPORT.md](MIGRATION-REPORT.md) | Was geändert wurde, Testergebnisse, offene Punkte |
@@ -20,10 +21,10 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 ├── robots.txt, sitemap.xml, favicon.png, apple-touch-icon.png
 ├── assets/
 │   ├── css/style.css      Designsystem (Farben als CSS-Variablen)
-│   ├── css/leistungen.css nur für die Leistungsseite
+│   ├── css/leistungen-2027.css + leistungen-noscript.css: bestätigte Leistungsseite
 │   ├── js/main.js         Menü, Header, Reveal, Schnellkontakt, Kontaktformular
-│   ├── js/leistungen.js   Leistungsseite: Angebotsvorschau, Dynamik-Demo, 3D-Steuerung, alte Sprungmarken
-│   ├── js/atelier-model.js  3D-Viewer (lokal gebündelt, wird erst auf Klick geladen)
+│   ├── js/leistungen-2027.js   Leistungsseite: vier Demos, Projektnotiz, Kontaktübergabe
+│   ├── js/atelier-model.js  Legacy-Viewer (für Rollback erhalten, nicht von der neuen Seite geladen)
 │   ├── img/               Bilder (WebP, OG-Bild als JPG)
 │   └── fonts/             Inter / Inter Display, lokal als WOFF2 (+ WOFF als Rückfall; SIL OFL, Lizenz liegt bei)
 ├── Dockerfile             nginx-unprivileged (Non-Root, Port 8080)
@@ -33,7 +34,8 @@ Statische Website in reinem HTML, CSS und JavaScript: kein Build-Schritt, keine 
 │   └── security-headers.conf  CSP und weitere Sicherheits-Header
 ├── scripts/smoke-test.sh  HTTP-Tests gegen den laufenden Container
 ├── tests/content-check.mjs Inhaltsprüfung: Preise, JSON-LD, FAQ, keine Altangebote (ohne Abhängigkeiten)
-├── tests/browser.mjs      Playwright-Browser-Tests (3 Viewports)
+├── tests/browser.mjs      Playwright-Browser-Tests (5 Breiten für Leistungsseite)
+├── tests/seo-geo-security.mjs  SEO/GEO- und statische Sicherheitsprüfungen
 ├── .github/workflows/ci.yml  CI: Build + alle Tests bei jedem Push (kein Deployment)
 ├── CNAME, .nojekyll       nur für GitHub Pages (Rückfalloption, siehe DEPLOYMENT.md)
 └── package.json           nur lokale Vorschau ohne Docker
@@ -52,7 +54,7 @@ docker run --rm -p 8080:8080 braeuer-digital
 bash scripts/smoke-test.sh            # HTTP-Tests gegen den laufenden Container
 ```
 
-**Inhaltsprüfung (nur Node.js, ohne Installation):** `node tests/content-check.mjs`
+**Inhalts- und SEO/GEO/Sicherheitsprüfung (nur Node.js):** `node tests/content-check.mjs && node tests/seo-geo-security.mjs`
 
 **Browser-Tests (optional, braucht Node.js):**
 
@@ -70,11 +72,11 @@ Jeder Push auf `main` oder `sliplane` sowie jeder Pull Request startet automatis
 
 - **Texte:** direkt in der jeweiligen `.html`-Datei. Header und Footer sind in jeder Seite enthalten; bei Änderungen an Navigation/Footer alle Seiten anpassen.
 - **CSS oder JS geändert?** In **allen** HTML-Dateien die Versionsnummer `?v=…` (aktuell `?v=20261213`) auf das aktuelle Datum setzen (Suchen & Ersetzen). Sonst sehen Besucher bis zu einen Tag lang die alte Datei aus dem Cache.
-- **Monatspreise ändern** (Core, Service, Focus): in `leistungen.html` an allen Stellen anpassen – Angebot (`.amt` in `.plan`), FAQ „Was kosten Hosting und Betreuung im Monat?“, Meta-/OG-Beschreibung, JSON-LD (`offers.price`) und die Schnellantwort „Was kostet es monatlich?“ (ab 27 € / ab 73 €) – außerdem `PLANS` in `tests/content-check.mjs`. `node tests/content-check.mjs` meldet jede vergessene Stelle.
+- **Monatspreise ändern** (Core, Service, Focus): in `leistungen.html` an allen Stellen anpassen – Angebot (`.bd-care__price` in `.bd-care__card`), FAQ „Was kosten Hosting und Betreuung im Monat?“, Meta-/OG-Beschreibung, JSON-LD (`offers.price`) und die Schnellantwort „Was kostet es monatlich?“ (ab 27 € / ab 73 €) – außerdem `PLANS` in `tests/content-check.mjs`. `node tests/content-check.mjs` meldet jede vergessene Stelle.
 - **FAQ ändern:** Frage/Antwort im HTML **und** wortgleich im JSON-LD (`FAQPage`) anpassen. Die Inhaltsprüfung vergleicht beides.
 - **Kundenportal:** wird auf der Leistungsseite bewusst nicht beworben (nur „Kein Kundenportal“ bei Core). Erst wenn es einsatzbereit ist, Texte ergänzen und die Regel „Kundenportal nicht als verfügbar beworben“ in `tests/content-check.mjs` anpassen.
-- **Website-Angebote** (Kompakt, Präsenz, Dynamik, 3D-Erlebnis): ohne Projektpreise – Interessierte bekommen ein individuelles Angebot. Die Vorschau-Texte stehen in `assets/js/leistungen.js` (`CAPTIONS`).
-- **Atelier-Demos ändern:** Siehe [Originalszenen, WebGL und Bedienung](docs/ATELIER.md). Die vier Angebote zeigen unterschiedliche Ansichten an einer gemeinsamen Bühne.
+- **Website-Angebote** (Kompakt, Präsenz, Dynamik, 3D-Erlebnis): ohne Projektpreise – Interessierte bekommen ein individuelles Angebot. Die Texte und Demos stehen in `leistungen.html`; die Darstellungslogik ist in `assets/js/leistungen-2027.js`.
+- **Webdesign-Demos ändern:** Die vier Szenen und das CSS-3D-Modell sind in der neuen Leistungsseite lokal integriert. [Release-Notiz](docs/LEISTUNGSSEITE-RELEASE-2027.md) und unveränderte [Abnahme](docs/abnahme/leistungen-3d.html) sind Referenzen; die ältere Atelier-Dokumentation dient nur der Historie.
 - **Alte Sprungmarken** (`#fundament`, `#auftritt`, `#wirkung`, `#umfang-…`, `#kundenportal`, `#vergleich`, `#kosten`, `#betreuung`) sind als unsichtbare Aliase in `leistungen.html` erhalten – nicht löschen, solange alte Links im Umlauf sind.
 - **Bilder austauschen:** Für Header-Logo, Footer-Logo, Slogan und Wasserzeichen gibt es verkleinerte Varianten (`-380`, `-500`, `-700`, `-1120` im Dateinamen), die per `srcset` ausgeliefert werden. Wird eines dieser Bilder ersetzt, die Varianten neu erzeugen oder das `srcset`-Attribut entfernen – sonst zeigen manche Geräte noch das alte Bild. Die Hero-Bilder haben bewusst keine Varianten: Durch `object-fit: cover` werden sie auch auf Smartphones breiter als der Bildschirm dargestellt, kleinere Dateien wären dort unscharf.
 - **Schnellkontakt-Leiste** (Anrufen / WhatsApp): Nummern oben in `assets/js/main.js` unter `CONFIG`. Leer lassen = Leiste bleibt aus.

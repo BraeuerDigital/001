@@ -143,341 +143,145 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   await ctx.close();
 }
 
-// Sternenhimmel ohne Finsternis oder Kometen: scrollgekoppelt und pausierbar.
-for (const width of [320,390,1440]) {
-  const life = await browser.newContext({viewport:{width,height:width<600?720:900},reducedMotion:"no-preference"});
-  const p = await life.newPage();
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  const hero = p.locator(".atelier-hero--eclipse");
-  const stars = hero.locator(".eclipse-stars");
-  check(await stars.isVisible() && await stars.locator("circle").count() > 50, width+"px: Sternenhimmel im Einstieg sichtbar");
-  check(await hero.locator(".eclipse-theatre,.eclipse-sun,.eclipse-moon,.eclipse-comet").count() === 0 && !/KUPFERFINSTERNIS/.test(await hero.textContent()), width+"px: Keine Finsternis oder Kometen im Einstieg");
-  check(await hero.evaluate(e => getComputedStyle(e).backgroundImage.includes("rgba(165, 91, 61")), width+"px: Weicher Kupferschein bleibt sichtbar");
-  check(await stars.evaluate(e=>e.getAnimations().some(a=>a.animationName==="eclipse-drift" && a.effect.getTiming().iterations===Infinity)), width+"px: Sterne bewegen sich sanft im Stand");
-  const veil = hero.locator(".hero-jewel");
-  const fold = veil.locator(".hero-jewel-photo");
-  check(await veil.isVisible() && await fold.evaluate(e=>e.decode().then(()=>e.naturalWidth>0,()=>false)), width+"px: Schmuckmotiv sichtbar");
-  const firstFold = await fold.evaluate(e => getComputedStyle(e).transform);
-  const runs = await fold.evaluate(e => e.getAnimations().some(a => a.effect.getTiming().iterations === Infinity));
-  check(runs && await p.waitForFunction(before => getComputedStyle(document.querySelector(".hero-jewel-photo")).transform !== before, firstFold,{timeout:3500}).then(()=>true,()=>false), width+"px: Schmuckmotiv bewegt sich im Stand");
-  check(await hero.locator(".atelier-actions a").first().isVisible() && await p.locator("video").count()===0, width+"px: Anfragewege sichtbar, kein Autoplay-Medium");
-  await p.evaluate(()=>scrollTo({top:185,behavior:"instant"}));
-  check(await p.waitForFunction(()=>parseFloat(document.querySelector(".atelier-hero--eclipse").style.getPropertyValue("--eclipse-drift"))<-16,null,{timeout:3500}).then(()=>true,()=>false), width+"px: Sterne bewegen sich beim ersten Scrollen mit");
-  await p.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
-  await hero.locator(".eclipse-toggle").click();
-  check(await p.locator(".atelier").getAttribute("data-universe-motion")==="off" && await stars.evaluate(e=>e.getAnimations().length===0) && await fold.evaluate(e=>e.getAnimations().length===0), width+"px: Sterne und Schmuckmotiv pausierbar");
-  await hero.getByRole("button",{name:"Bewegung fortsetzen"}).click();
-  check(await stars.evaluate(e=>e.getAnimations().length===1), width+"px: Bewegung fortsetzbar");
-  await p.evaluate(()=>scrollTo({top:document.querySelector("#faq").offsetTop,behavior:"instant"}));
-  check(await p.waitForFunction(()=>document.querySelector("#faq").style.getPropertyValue("--universe-stretch") && document.querySelector(".atelier").dataset.eclipseAway==="true",null,{timeout:3500}).then(()=>true,()=>false), width+"px: Die FAQ bewegt sich beim Scrollen, der ferne Einstieg pausiert");
-  for (const id of ["#bereitstellung","#monatlich","#faq"]) {
-    check(await p.locator(id).evaluate(e=>getComputedStyle(e).backgroundColor==="rgba(0, 0, 0, 0)"), width+"px: "+id+" bleibt Teil des Sternenhimmels");
-  }
-  await life.close();
+// Der Designwechsel ist bewusst: alte Schmuck-Selektoren durch die bestätigten
+// Webdesign-Szenen ersetzen. Allgemeine Browser-, Kontakt- und Sicherheitschecks bleiben oben.
+const wait = (ms)=>new Promise(r=>setTimeout(r,ms));
+const consentless=['kompakt','praesenz','dynamik','erlebnis-3d'];
+for(const width of [320,390,768,1024,1440]){
+ const mobile=width<600,ctx=await browser.newContext({viewport:{width,height:820},hasTouch:mobile,isMobile:mobile,reducedMotion:"no-preference"});
+ const p=await ctx.newPage(),errors=[],outside=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(BASE))outside.push(r.url())});
+ const go=async(hash='')=>{await p.goto(BASE+'/leistungen.html'+hash,{waitUntil:'domcontentloaded'});await p.evaluate(()=>document.fonts.ready)};
+ await go();
+ const hero=p.locator('.hero'),logo=hero.locator('.logo-light');
+ check(await hero.locator('.silk-field').evaluate(e=>e.decode().then(()=>e.naturalWidth>0,()=>false)),width+'px: lokales Hero-Bild geladen');
+ check(await logo.isVisible()&&await logo.getAttribute('aria-pressed')==='false',width+'px: Original-B interaktiv');
+ await logo.click();check(await logo.getAttribute('aria-pressed')==='true',width+'px: B reagiert auf Klick');
+ await logo.click();check(await logo.getAttribute('aria-pressed')==='false',width+'px: Licht wieder lösbar');
+ check(!await p.locator('.eclipse-theatre,.eclipse-comet,.finale-orbit,.offer-folio,.copper-veil').count(),width+'px: keine verworfenen Motive');
+ check(await p.locator('.mini-head a[href="kontakt.html#contact-form"]').isVisible(),width+'px: echte Kontaktseite in Navigation');
+ check(await p.locator('.bd-site-links a[href="impressum.html"]').isVisible()&&await p.locator('.bd-site-links a[href="datenschutz.html"]').isVisible(),width+'px: Impressum und Datenschutz vorhanden');
+ // Flow, four chapters and labels.
+ for(const [i,key] of consentless.entries()){
+  const offer=p.locator('#'+key);
+  await offer.locator('.facts').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(100);
+  const a=await offer.locator('.story').boundingBox(),d=await offer.locator('.facts').boundingBox();
+  check(a&&d&&(width<=850?d.y>a.y:(i%2?d.x<a.x:a.x<d.x)),width+'px: '+key+' alternierende Desktop-/Text-zuerst-Mobilansicht');
+  check(await offer.locator('.feature-stage').isVisible(),width+'px: '+key+' lokale Demo sichtbar');
+  check(await offer.locator('a.bd-contact-cta').isVisible()&&await offer.locator('button[data-pick-web]').isVisible(),width+'px: '+key+' echte Anfrage und Vormerkung getrennt');
+ }
+ // Presence and Dynamik remain functional.
+ await p.locator('button[data-mini-page="last"]').click();
+ check(await p.locator('.presence-stage').getAttribute('data-mini-page')==='last'&&await p.locator('button[data-mini-page="last"]').getAttribute('aria-pressed')==='true',width+'px: Präsenz startet Kontakt-Unterseite in Demo');
+ await p.locator('#impuls').click();
+ check(await p.locator('#pulse-stage').evaluate(e=>e.classList.contains('feature-on')),width+'px: Dynamik Lichtimpuls ausgelöst');
+ // Actual flight route follows scroll in either direction, without wheel hijack.
+ const move=async id=>{await p.locator(id).evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await p.waitForTimeout(130)};
+ await move('#kompakt');
+ const y=()=>p.locator('.universe').evaluate(e=>parseFloat(e.style.getPropertyValue('--flight-y')));
+ let first=await y();await move('#faq');let last=await y();await move('#dynamik');let mid=await y();
+ check(Number.isFinite(first)&&last>mid&&mid>first,width+'px: Flugbahn folgt Vorwärts-/Rückwärtsscroll');
+ check(await p.locator('.universe').evaluate(e=>JSON.parse(e.dataset.flightStops).length>=9),width+'px: Flugbahn verbindet Kapitel');
+ // Three layers: both entry points, state and geometric anchor checks.
+ const stage=p.locator('#depth-stage'),toggle=p.locator('#hc-open'),turn=p.locator('#turn'),zoom=p.locator('#depth-zoom'),pause=p.locator('#depth-pause');
+ await stage.scrollIntoViewIfNeeded();await pause.click();await stage.scrollIntoViewIfNeeded();
+ const selection=()=>p.locator('#bd-site-choice').inputValue();
+ await p.locator('#hc-client').click();check(await toggle.getAttribute('aria-expanded')==='true'&&(await selection())==='',width+'px: Miniatur öffnet nur Demo, keine Paketwahl');
+ await p.waitForTimeout(1350);
+ const geometry=await stage.evaluate(e=>{const ps=[...e.querySelectorAll('[data-hc-plane]')].sort((a,b)=>a.dataset.hcPlane-b.dataset.hcPlane).map(x=>new DOMMatrix(getComputedStyle(x).transform));return [...e.querySelectorAll('.hc-beam')].every((x,i)=>{const a=ps[i],b=ps[i+1],m=new DOMMatrix(getComputedStyle(x).transform);return Math.max(Math.abs(m.m41-(a.m41+b.m41)/2),Math.abs(m.m42-(a.m42+b.m42)/2),Math.abs(m.m43-(a.m43+b.m43)/2))<.02})});
+ check(geometry,width+'px: Lichtachsen teilen Modellkoordinaten');
+ for(const k of ['0','1','2']){await p.locator('[data-hc-select="'+k+'"]').click();await p.waitForTimeout(500);check(await p.locator('.hc-world').getAttribute('data-focus')===k,width+'px: Ebene '+k+' auswählbar')}
+ await p.locator('[data-hc-select="all"]').click();
+ await p.waitForTimeout(500);
+ for(const a of [-62,62]){
+  await turn.fill(String(a));await zoom.fill('132');
+  const fit=await stage.evaluate(s=>{const r=s.getBoundingClientRect();return [...s.querySelectorAll('.hc-plane')].every(e=>{const q=e.getBoundingClientRect();return q.left>=r.left-2&&q.right<=r.right+2&&q.top>=r.top-2&&q.bottom<=r.bottom+2})});
+  check(fit,width+'px: max. Zoom / Winkel '+a+' innerhalb der Bühne');
+ }
+ await toggle.click();await p.waitForTimeout(850);check(await toggle.getAttribute('aria-expanded')==='false'&&await turn.inputValue()==='62',width+'px: Schließen erhält Drehung');
+ await p.locator('#turn-reset').click();await p.waitForTimeout(530);check(await turn.inputValue()==='-28'&&await zoom.inputValue()==='100'&&await pause.getAttribute('aria-pressed')==='true',width+'px: Reset erhält Nutzerpause');
+ // Direct real contact of each service. Only allowlisted package parameter, no outgoing mail.
+ for(const [key,param,want] of [['kompakt','kompakt','Kompakt'],['praesenz','praesenz','Präsenz'],['dynamik','dynamik','Dynamik'],['erlebnis-3d','3d','3D-Erlebnis']]){
+  await go('#'+key);await p.locator('#'+key+' .bd-contact-cta').click();
+  check(new URL(p.url()).pathname==='/kontakt.html'&&new URL(p.url()).searchParams.get('paket')===param&&(await p.locator('#message').inputValue()).includes(want),width+'px: '+key+' zur Kontaktseite mit Vorauswahl');
+ }
+ await go('#betreuung');
+ const cards=p.locator('.bd-care__card');
+ const row=await cards.evaluateAll(a=>a.map(e=>{const r=e.getBoundingClientRect();return [r.left,r.right,r.top,e.scrollWidth<=e.clientWidth]}));
+ check(row.length===3&&row.every((r,i)=>Math.abs(r[2]-row[0][2])<2&&r[0]>=-1&&r[1]<=width+1&&r[3]&&(!i||r[0]>=row[i-1][1]-1)),width+'px: drei Monatskarten auf einer Zeile');
+ for(const [id,price] of [['core','27'],['service','73'],['focus','137']]){
+  if((await p.locator('#'+id).getAttribute('aria-expanded'))!=='true')await p.locator('#'+id).click();
+  check(await p.locator('#umfang-'+id).isVisible()&&await p.locator('.bd-care__panel:visible').count()===1,width+'px: '+id+' Details exklusiv geöffnet');
+  check((await p.locator('#'+id).innerText()).includes(price),width+'px: '+id+' Preis korrekt');
+ }
+ const table=p.locator('#vergleich table');check((await table.boundingBox()).width<=width&&await table.evaluate(e=>e.scrollWidth<=e.clientWidth+1),width+'px: Vergleich ohne horizontalen Überlauf');
+ await p.locator('#umfang-focus .bd-contact-cta').click();
+ check((await p.locator('#message').inputValue()).includes('Focus'),width+'px: Monatsanfrage leitet mit Auswahl weiter');
+ // Explicit note transfer in same tab; no query contains the note and storage is consumed.
+ await go('#erlebnis-3d');
+ await p.locator('#erlebnis-3d button[data-pick-web]').click();
+ await p.locator('#individuell [data-brief-next]').click();
+ await p.locator('#bd-brief-extra').fill('TEST – keine echte Anfrage');
+ await p.locator('#individuell [data-brief-next]').click();
+ let note=await p.locator('#bd-brief-output').inputValue();
+ check(await p.evaluate(()=>sessionStorage.getItem('bd-project-note-v1'))===null,width+'px: ohne Klick keine Notiz gespeichert');
+ await p.locator('[data-note-contact]').click();
+ check(note===await p.locator('#message').inputValue()&&!p.url().includes('notiz=')&&await p.evaluate(()=>sessionStorage.getItem('bd-project-note-v1'))===null,width+'px: Notiz genau einmal lokal übernommen, URL sauber');
+ await p.goto(BASE+'/kontakt.html?paket=constructor');check((await p.locator('#message').inputValue())==='',width+'px: nicht erlaubter Paketparameter ignoriert');
+ check(errors.length===0&&outside.length===0,width+'px: keine JS/CSP-Fehler und keine externen Requests '+errors.join('; '));
+ check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+'px: kein Seitenüberlauf');
+ await ctx.close();
 }
 {
-  const c=await browser.newContext({viewport:{width:390,height:720},reducedMotion:"reduce"});
-  const p=await c.newPage();
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  check(await p.locator(".eclipse-stars").isVisible() && await p.locator(".eclipse-stars").evaluate(e=>e.getAnimations().length===0) && await p.locator(".hero-jewel-photo").evaluate(e=>e.getAnimations().length===0) && !await p.locator(".eclipse-toggle").isVisible(), "Bei reduzierter Bewegung bleiben Sterne und Schmuckmotiv ruhig");
-  await p.locator(".orbit-cue").click();
-  check(new URL(p.url()).hash==="#websites", "Scroll-Hinweis führt zu den Angeboten");
-  check(await p.locator(".plan-sigil").count()===3, "Drei Monatsangebote mit je eigenem Orbit-Symbol");
-  await c.close();
+ const ctx=await browser.newContext({viewport:{width:390,height:820},reducedMotion:'reduce'}),p=await ctx.newPage();
+ for(const [hash,id] of [['websites','willkommen'],['dynamik-demo','dynamik'],['immersive-3d','erlebnis-3d'],['kapitel-3d','erlebnis-3d'],['auftritt','service'],['umfang-wirkung','umfang-focus']]){
+  await p.goto(BASE+'/leistungen.html#'+hash);await p.waitForTimeout(180);
+  check(await p.locator('#'+id).isVisible()&&await p.locator('#'+id).evaluate(e=>{const r=e.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0}),'alte Sprungmarke '+hash+' zeigt '+id);
+ }
+ await p.goto(BASE+'/leistungen.html#erlebnis-3d');
+ check(await p.locator('.depth-stage .depth-float').evaluate(e=>getComputedStyle(e).animationName)==='none','Reduzierte Bewegung: kein Schweben');
+ await p.locator('#hc-open').press('Enter');
+ await p.locator('[data-hc-select="1"]').press('Space');
+ check(await p.locator('.hc-world').getAttribute('data-focus')==='1','Reduzierte Bewegung und Tastatur: vollständige Direktansichten');
+ await p.locator('[data-hc-select="all"]').press('Enter');
+ check(await p.locator('.hc-world').getAttribute('data-focus')==='all','Ebenenübersicht per Tastatur');
+ await p.evaluate(()=>sessionStorage.setItem('bd-project-note-v1',JSON.stringify({note:'alte Notiz',at:Date.now()-960000})));
+ await p.goto(BASE+'/kontakt.html?notiz=1');check((await p.locator('#message').inputValue())===''&&await p.evaluate(()=>sessionStorage.getItem('bd-project-note-v1'))===null,'Abgelaufene Notiz wird verworfen');
+ await ctx.close();
 }
-
-// Paketwahl: Die entscheidenden Unterschiede sind auf schmalen Geräten direkt lesbar.
-for (const width of [320,390]) {
-  const c=await browser.newContext({viewport:{width,height:760},reducedMotion:"reduce",isMobile:true,hasTouch:true});
-  const p=await c.newPage();
-  await p.goto(BASE+"/leistungen.html#websites",{waitUntil:"domcontentloaded"});
-  const nav=p.locator(".chapter-nav");
-  const sectionLabels=p.locator(".chapter-nav a,.chapter-index,.chapter-details figcaption,.story-pages span,.atelier .eyebrow");
-  check(!((await sectionLabels.allTextContents()).some(text=>/\b0[1-9]\b|\b[1-9]\s*\/\s*[1-9]\b/.test(text))), width+"px: Paketwahl, Kapitel und Demos ohne Gliederungsnummern");
-  const clues = {"kompakt":"Alles auf einer Seite","praesenz":"Eigene Unterseiten","dynamik":"Animation & Interaktion","erlebnis-3d":"Drehbares 3D-Modell"};
-  for (const [id,label] of Object.entries(clues)){
-    const el=nav.locator(`[href="#${id}"] small`);
-    check(await el.isVisible() && (await el.textContent())===label && await el.evaluate(e=> e.scrollWidth<=e.clientWidth+1), width+"px: Paketunterschied lesbar: "+label);
-  }
-  await nav.locator('[href="#praesenz"]').tap();
-  check(new URL(p.url()).hash==="#praesenz" && (await p.locator('#praesenz .chapter-scope').textContent()).includes("eigene Seite für Workshops"), width+"px: Präsenz führt zur eigenen Unterseite");
-  await nav.locator('[href="#erlebnis-3d"]').tap();
-  check(new URL(p.url()).hash==="#erlebnis-3d" && await p.locator('#erlebnis-3d .chapter-scope').isVisible(), width+"px: 3D-Erlebnis führt zum beschriebenen 3D-Angebot");
-  await c.close();
-}
-
-// Die entfernten Motive werden weder gerendert noch geladen.
-for (const width of [390,1440]) {
-  const c=await browser.newContext({viewport:{width,height:820}});
-  const p=await c.newPage();
-  const old = [];
-  p.on("request", r => {if (/assets\/img\/kosmos|atelier-model\.js/.test(r.url())) old.push(r.url());});
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  for(const id of ["#kompakt","#praesenz","#dynamik","#erlebnis-3d","#projektstart"]){
-    await p.locator(id).scrollIntoViewIfNeeded();
-    check(await p.locator(id).isVisible(), width+"px: Abschnitt bleibt erreichbar: "+id);
-  }
-  check(await p.locator(".finale-orbit,.chapter-media,.motion-panel,.d3-start,.copper-veil,.copper-fan").count()===0, width+"px: Keine alten Planeten, Lichtschleier oder Abschlusskugel");
-  check(old.length===0, width+"px: Keine entfernten Bild- oder 3D-Ressourcen geladen");
-  check(await p.locator('#projektstart a[href="kontakt.html#contact-form"]').isVisible(), width+"px: Projektanfrage bleibt erhalten");
-  await c.close();
-}
-
-// The route crosses the whole page and follows both scroll directions.
-for (const width of [390,1440]) {
-  const ctx=await browser.newContext({viewport:{width,height:820}});
-  const p=await ctx.newPage();
-  await p.goto(BASE+"/leistungen.html",{waitUntil:"domcontentloaded"});
-  await p.locator('[data-flight-ready="true"]').waitFor();
-  const route=p.locator(".flight-route");
-  const count=await route.locator(".flight-stations circle").count();
-  check(count===9, width+"px: Kupferbahn verbindet neun Stationen bis zum Kontakt");
-  const center=async id=>p.evaluate(id=>scrollTo({top:document.querySelector(id).getBoundingClientRect().top+scrollY-220,behavior:"instant"}),id);
-  const marker=async()=>route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-y")));
-  await center("#kompakt");
-  await p.waitForFunction(()=>getComputedStyle(document.querySelector(".flight-probe")).opacity==="1");
-  const first=await marker();
-  await center("#faq");
-  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))>a+500,first);
-  const last=await marker();
-  await center("#dynamik");
-  await p.waitForFunction(a=>parseFloat(document.querySelector(".flight-route").style.getPropertyValue("--flight-y"))<a-500,last);
-  check(last>await marker() && await marker()>first,width+"px: Flugpunkt folgt nativem Scrollen vorwärts und rückwärts");
-  if (width===390) {
-    check(await route.evaluate(e=>parseFloat(e.style.getPropertyValue("--flight-x"))<18),"Mobil: Kupferfaden bleibt außerhalb des Texts");
-    await p.emulateMedia({reducedMotion:"reduce"});
-    check(!await route.locator(".flight-map--lit").isVisible() && !await route.locator(".flight-probe").isVisible(),"Reduzierte Bewegung: nur die statische Flugbahn bleibt sichtbar");
-  }
-  await ctx.close();
-}
-
-// Leistungsseite: Angebotswahl, Details, alte Sprungmarken und Kontaktübergabe
 {
-  console.log("== Leistungsseite");
-  const errorsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(x.message)); page.on("console", (m) => { if (m.type() === "error") e.push(m.text()); }); return e; };
-
-  // Desktop: Angebote und Details mit Maus und Tastatur
-  const desk = await browser.newContext({ viewport: VIEWPORTS.desktop });
-  let page = await desk.newPage();
-  let errs = errorsOf(page);
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  check(await page.locator(".chapter:visible").count() === 4, "Vier eigenständige Website-Angebote im Lesefluss");
-  for (const [index, key] of ["kompakt", "praesenz", "dynamik", "erlebnis-3d"].entries()) {
-    const offer = page.locator("#" + key);
-    const copy = await offer.locator(".chapter-copy").boundingBox();
-    const media = await offer.locator(".chapter-details").boundingBox();
-    check(copy && media && (index % 2 ? media.x < copy.x : copy.x < media.x), `Desktop: ${key} hat die richtige Detailseite`);
-    const picture = offer.locator(".offer-folio img");
-    await picture.scrollIntoViewIfNeeded();
-    check(await picture.isVisible() && await picture.evaluate(e=>e.decode().then(()=>e.naturalWidth>0,()=>false)), `${key}: Schmuckstudie sichtbar und geladen`);
-    check(await offer.locator(".chapter-details .chapter-cta").isVisible(), `${key}: Anfrageweg im Leistungsumfang sichtbar`);
-  }
-  await page.locator('.chapter-nav a[href="#kompakt"]').press("Enter");
-  await page.waitForURL(/#kompakt$/);
-  check(await page.locator("#kompakt .chapter-copy").isVisible(), "Kompakt per Tastatur-Sprungmarke erreichbar");
-  const det = page.locator("#dynamik .o-more > summary");
-  await det.focus(); await page.keyboard.press("Enter");
-  check(await page.locator("#dynamik .o-more").evaluate((d) => d.open), "Details eines Angebots per Tastatur aufklappbar");
-
-  check(errs.length === 0, `Leistungsseite ohne Konsolenfehler ${errs.join(" | ")}`);
-  await page.close();
-
-  // Alte Sprungmarken und direkte Links zu den Demos.
-  page = await desk.newPage();
-  for (const [hash, selector] of [["dynamik-demo", "#dynamik"], ["immersive-3d", "#erlebnis-3d"], ["kapitel-3d", "#erlebnis-3d"], ["offer-preview", "#pakete"]]) {
-    await page.goto(BASE + "/leistungen.html#" + hash, { waitUntil: "networkidle" });
-    const inView = await page.waitForFunction((target) => {
-      const r = document.querySelector(target).getBoundingClientRect();
-      return r.bottom > 72 && r.top < innerHeight;
-    }, selector, {timeout:3000}).then(() => true, () => false);
-    check(inView, `Sprungmarke #${hash} zeigt ihr Ziel`);
-  }
-  await page.goto(BASE + "/leistungen.html#auftritt", { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(800);
-  const top = await page.locator("#service").evaluate((e) => e.getBoundingClientRect().top);
-  check(top >= -10 && top < 400, `alte Sprungmarke #auftritt landet bei Service (${Math.round(top)}px)`);
-  await page.goto(BASE + "/leistungen.html#umfang-wirkung", { waitUntil: "networkidle" }); await page.waitForTimeout(500);
-  check(await page.locator("#umfang-focus").isVisible(), "alte Sprungmarke #umfang-wirkung öffnet den Umfang von Focus");
-  await page.goto(BASE + "/leistungen.html#umfang-core", { waitUntil: "networkidle" });
-  check(await page.locator("#umfang-core").isVisible(), "Sprungmarke #umfang-core öffnet den Umfang");
-
-  // Kontaktübergabe (ohne echte Nachricht)
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await scrollThrough(page);
-  await page.click('#service button.plan-tile');
-  await page.click('#umfang-service a.btn');
-  await page.waitForURL(/kontakt\.html\?paket=service/);
-  check((await page.inputValue("#message")).startsWith("Ich interessiere mich für das Monatsangebot Service."), "„Service anfragen“ belegt das Kontaktformular vor");
-  for (const [p, want] of [["praesenz", "das Website-Angebot Präsenz"], ["selbst", "die eigene Bereitstellung"], ["auftritt", "das Monatsangebot Service"], ["constructor", null]]) {
-    await page.goto(BASE + `/kontakt.html?paket=${p}`, { waitUntil: "networkidle" });
-    const v = await page.inputValue("#message");
-    check(want ? v.includes(want) : v === "", `Kontakt ?paket=${p}: ${want ? "vorbelegt" : "ignoriert"}`);
-  }
-  await page.close();
-  await desk.close();
-
-  // Mobil mit Touch: Angebote und Details direkt erreichbar
-  const mob = await browser.newContext({ viewport: VIEWPORTS.mobil, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-  page = await mob.newPage();
-  errs = errorsOf(page);
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  for (const key of ["kompakt", "praesenz", "dynamik", "erlebnis-3d"]) {
-    const link = page.locator(`.chapter-nav a[href="#${key}"]`);
-    await link.scrollIntoViewIfNeeded(); await link.tap();
-    await page.waitForURL(new RegExp(`#${key}$`));
-    const text = await page.locator(`#${key} .chapter-copy`).boundingBox();
-    const media = await page.locator(`#${key} .chapter-details`).boundingBox();
-    check(text && media && media.y > text.y && Math.abs(media.x - text.x) < 3, `Mobil: ${key} per Tap erreichbar, Details folgen dem Text`);
-  }
-  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
-  await page.waitForTimeout(900);
-  const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  check(ov <= 0, `Mobil: alle Details offen ohne horizontalen Overflow (${ov}px)`);
-  await page.screenshot({ path: "tests/screenshots/mobil_leistungen_alles_offen.png", fullPage: true });
-  check(errs.length === 0, `Mobil ohne Konsolenfehler ${errs.join(" | ")}`);
-  await mob.close();
-
-
+ const ctx=await browser.newContext({viewport:{width:375,height:820},javaScriptEnabled:false}),p=await ctx.newPage();
+ await p.goto(BASE+'/leistungen.html#betreuung');
+ await p.locator('#core').click();
+ check(await p.locator('.bd-care__panel:visible').count()===3&&await p.locator('#umfang-core .bd-contact-cta').isVisible(),'Ohne JavaScript: Karten verlinken auf sichtbare Details und direkte Anfrage');
+ await p.locator('#umfang-core .bd-contact-cta').click();
+ check(new URL(p.url()).pathname==='/kontakt.html'&&await p.locator('#contact-form button[type=submit]').isDisabled(),'Ohne JavaScript: Kontakt erreichbar, kein ungewolltes Formular');
+ await ctx.close();
 }
-
-// Ohne JavaScript: alle Inhalte sichtbar; Schriften werden als WOFF2 geladen
 {
-  console.log("== Ohne JavaScript / Schriften");
-  const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, javaScriptEnabled: false });
-  for (const path of ["/", "/leistungen.html", "/kontakt.html"]) {
-    const page = await ctx.newPage();
-    await page.goto(BASE + path, { waitUntil: "networkidle" });
-    await page.waitForTimeout(1500);
-    const hidden = await page.evaluate(() => [...document.querySelectorAll(".rv")].filter((e) => getComputedStyle(e).opacity !== "1").length);
-    check(hidden === 0, `ohne JavaScript ${path}: alle Inhalte sichtbar (${hidden} verborgen)`);
-    await page.close();
-  }
-  await ctx.close();
-  const ctx2 = await browser.newContext({ viewport: VIEWPORTS.desktop });
-  const page = await ctx2.newPage();
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready);
-  const fonts = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name).filter((n) => /\/fonts\//.test(n)));
-  check(fonts.length > 0 && fonts.every((n) => n.endsWith(".woff2")), `Schriften als WOFF2 geladen (${fonts.map((n) => n.split("/").pop()).join(", ")})`);
-  await ctx2.close();
+ const ctx=await browser.newContext(),p=await ctx.newPage();await p.goto(BASE+'/leistungen.html');await p.evaluate(()=>document.fonts.ready);
+ const fonts=await p.evaluate(()=>performance.getEntriesByType('resource').map(e=>e.name).filter(n=>n.includes('/fonts/')));
+ check(fonts.length>=4&&fonts.every(n=>n.endsWith('.woff2')),'Vier lokale WOFF2-Schriften geladen');
+ await ctx.close();
 }
-
-// Scroll-Erzählung: Browser behält Scroll-Steuerung; beide Leserichtungen funktionieren.
+// Real touch events: vertical scrolling is not interpreted as an order or opening gesture.
 {
-  console.log("== Scroll-Erzählung");
-  const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: "no-preference" });
-  const page = await ctx.newPage();
-  const cues = ["kompakt", "praesenz", "dynamik", "erlebnis-3d"];
-  const homeStyle = await ctx.newPage();
-  await homeStyle.goto(BASE + "/", {waitUntil:"networkidle"});
-  const buttonStyle = (node) => {
-    const s = getComputedStyle(node);
-    return [s.borderRadius,s.borderColor,s.color,s.backgroundImage,s.boxShadow];
-  };
-  const buttonBase = await homeStyle.locator(".hero .btn").first().evaluate(buttonStyle);
-  await homeStyle.close();
-  await page.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-  await page.locator('#core button.plan-tile').click();
-  const planButton = page.locator('#umfang-core .btn');
-  const serviceStyle = await planButton.evaluate(buttonStyle);
-  check(JSON.stringify(buttonBase) === JSON.stringify(serviceStyle) && serviceStyle[0] === "18px", "Originaler Startseiten-Button im Monatsangebot, inklusive Kupfer-Glow");
-  await planButton.hover();
-  check(await page.waitForFunction(oldShadow => getComputedStyle(document.querySelector('#umfang-core .btn')).boxShadow !== oldShadow, serviceStyle[4], {timeout:3000}).then(() => true, () => false), "Monatsbutton leuchtet auf Hover sichtbar stärker");
-  await page.evaluate(() => scrollTo({top:240,behavior:"instant"}));
-  check(await page.waitForFunction(() => parseFloat(document.querySelector(".atelier-hero").style.getPropertyValue("--hero-copy-offset")) < -10,null,{timeout:3000}).then(() => true, () => false), "Der Einstiegstext bewegt sich schon vor dem ersten Kapitel");
-  check(await page.locator(".atelier-finale img").count() === 0, "Kein Sockel- oder B-Motiv im Abschluss");
-  const center = async (target, ratio) => target.evaluate((el, y) => {
-    document.activeElement?.blur();
-    const desired = el.getBoundingClientRect().top + scrollY + el.offsetHeight / 2 - innerHeight * y;
-    scrollTo({top: desired, behavior:"instant"});
-    return Math.abs(scrollY - desired) < 3;
-  }, ratio);
-  const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  for (const key of [...cues, ...cues.slice(0, -1).reverse()]) {
-    const passed = await center(page.locator("#" + key), .53);
-    const current = await page.waitForFunction((id) => document.querySelector(".chapter-nav [aria-current=location]")?.hash === "#" + id, key, {timeout:3000}).then(() => true, () => false);
-    check(passed && current, "Scroll synchronisiert in beide Richtungen: " + key);
-  }
-  for (const key of ["kompakt","praesenz","dynamik","erlebnis-3d","bereitstellung","monatlich","vergleich","faq"]) {
-    const target = page.locator(`#${key}.flow-grid, #${key} .flow-grid`).first();
-    await center(target,.75); await page.evaluate(twoFrames);
-    const before = await target.locator(".flow-copy").evaluate(e => getComputedStyle(e).transform);
-    await center(target,.31); await page.evaluate(twoFrames);
-    const after = await target.locator(".flow-copy").evaluate(e => getComputedStyle(e).transform);
-    check(before !== "none" && after !== "none" && before !== after, `Text bewegt sich tatsächlich mit dem Scrollen: ${key}`);
-  }
-  await ctx.close();
-
-  for (const [name, options] of [["reduzierte Bewegung", { reducedMotion:"reduce" }], ["ohne JavaScript", {javaScriptEnabled:false}]]) {
-    const still = await browser.newContext({viewport:VIEWPORTS.desktop,...options});
-    const p = await still.newPage();
-    await p.goto(BASE + "/leistungen.html", { waitUntil: "networkidle" });
-    check(await p.locator(".chapter-copy").first().evaluate(e => getComputedStyle(e).transform) === "none" || !options.reducedMotion && await p.locator(".chapter-copy").first().evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m42 === 0), name + ": Text bleibt statisch");
-    check(await p.locator(".chapter-details:visible").count() === 4 && await p.locator(".chapter:visible").count() === 4, name + ": alle Kapitel und Angebotsdetails normal erreichbar");
-    await still.close();
-  }
-
-  const mobile = await browser.newContext({viewport:VIEWPORTS.mobil,hasTouch:true,isMobile:true});
-  const m = await mobile.newPage();
-  await m.goto(BASE + "/leistungen.html#websites", { waitUntil: "networkidle" });
-  check(await m.locator(".chapter-details:visible").count() === 4, "Mobil: vier Angebotsdetails im Lesefluss");
-  check(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobil: kein horizontaler Überlauf in der Erzählung");
-  await mobile.close();
+ const c=await browser.newContext({viewport:{width:390,height:700},isMobile:true,hasTouch:true}),p=await c.newPage();
+ await p.goto(BASE+'/leistungen.html#erlebnis-3d');await p.locator('#depth-stage').scrollIntoViewIfNeeded();
+ await p.waitForTimeout(300);
+ const box=await p.locator('#depth-stage').boundingBox(), before=await p.evaluate(()=>scrollY),cdp=await c.newCDPSession(p);
+ const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-i*15}]});await p.waitForTimeout(20)}
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(300);
+ check(await p.evaluate(()=>scrollY)>before+20&&await p.locator('#hc-open').getAttribute('aria-expanded')==='false','Touch: vertikales Wischen scrollt ohne versehentliche Öffnung');
+ await p.locator('#hc-open').tap();check(await p.locator('#hc-open').getAttribute('aria-expanded')==='true','Touch: Ebenen gezielt antippen');
+ await p.locator('[data-hc-select="1"]').tap();check(await p.locator('.hc-world').getAttribute('data-focus')==='1','Touch: Anfrageweg fokussieren');
+ await c.close();
 }
-
-// Monthly prices: touch and keyboard use the same accessible disclosure buttons.
-{
-  console.log("== Drei Karten und Vergleich");
-  const widths = [320, 375, 390, 580, 1280];
-  for (const width of widths) {
-    const isMobile = width < 721;
-    const ctx = await browser.newContext({viewport:{width,height:820},hasTouch:isMobile,isMobile});
-    const p = await ctx.newPage();
-    await p.goto(BASE + "/leistungen.html#monatlich", {waitUntil:"networkidle"});
-    const selectors = p.locator("button.plan-tile");
-    const table = p.locator("#vergleich table");
-    const row = await selectors.evaluateAll(cards => cards.map(e => {
-      const r = e.getBoundingClientRect();
-      return {x:r.x,y:r.y,right:r.right,height:r.height,fit:e.scrollWidth<=e.clientWidth};
-    }));
-    check(row.length === 3 && row.every((r,i) => r.y === row[0].y && r.fit && r.height >= 44 && r.x >= 0 && r.right <= width && (!i || r.x >= row[i-1].right)), `${width}px: drei lesbare Karten in derselben Zeile, ohne Wischen`);
-    check((await table.boundingBox()).width <= width && await table.evaluate(t => t.scrollWidth <= t.clientWidth + 1) && (await table.locator("thead th").allTextContents()).join(" ") === "Leistung Core Service Focus", `${width}px: alle Vergleichsspalten ohne Wischen`);
-    check(await p.locator(".plan-more:visible").count() === 0, `${width}px: alle Details starten geschlossen`);
-    const service = selectors.nth(1);
-    const restGlow = await service.evaluate(e => getComputedStyle(e).boxShadow);
-    if (!isMobile) {
-      await service.hover();
-      check(await p.waitForFunction(shadow => getComputedStyle(document.querySelector("#service .plan-tile")).boxShadow !== shadow, restGlow, {timeout:3000}).then(() => true, () => false), "Desktop: Kupfer-Glow reagiert sichtbar auf Hover");
-      await p.mouse.move(0,0);
-    }
-    const focus = selectors.nth(2);
-    const trigger = async (control) => isMobile ? control.tap() : control.press("Enter");
-    await trigger(service);
-    const detail = p.locator("#umfang-service");
-    const detailBox = await detail.boundingBox();
-    const cardBox = await service.boundingBox();
-    check(await service.getAttribute("aria-expanded") === "true" && (await service.getAttribute("aria-controls")) === "umfang-service" && detailBox?.width >= cardBox.width*2.7 && detailBox.y >= cardBox.y+cardBox.height-1, `${width}px: Leistungsumfang öffnet sich in voller Breite unter den Karten`);
-    await trigger(focus);
-    check(await service.getAttribute("aria-expanded") === "false" && await focus.getAttribute("aria-expanded") === "true" && await p.locator(".plan-more:visible").count() === 1 && await p.locator("#umfang-focus").isVisible(), `${width}px: der Wechsel schließt das andere Paket`);
-    await trigger(focus);
-    check(await p.locator(".plan-more:visible").count() === 0, `${width}px: erneute Aktivierung schließt das Paket`);
-    if (width === 390 || width === 1280) {
-      await trigger(service);
-      await p.locator("#umfang-service .btn").press("Escape");
-      check(await p.locator(".plan-more:visible").count() === 0 && await service.evaluate(e => e === document.activeElement), `${width}px: Escape schließt, Fokus kehrt zur Karte zurück`);
-      await trigger(service);
-      await p.locator(".plans-sec .wrap").screenshot({path:`tests/screenshots/monatsangebote_${width}.png`});
-    }
-    await ctx.close();
-  }
-  const fallback = await browser.newContext({viewport:{width:375,height:820},javaScriptEnabled:false});
-  const p = await fallback.newPage();
-  await p.goto(BASE + "/leistungen.html#monatlich", {waitUntil:"networkidle"});
-  await p.locator('#core a.plan-tile').click();
-  check(new URL(p.url()).hash === "#umfang-core" && await p.locator(".plan-more:visible").count() === 3 && await p.locator("#umfang-core .btn").isVisible(), "Ohne JavaScript: Karten verlinken auf die vollständigen Angebotsdetails und Anfrage");
-  await fallback.close();
-}
-
 await browser.close();
 console.log(`\nErgebnis: ${pass} bestanden, ${fail} fehlgeschlagen`);
-process.exit(fail ? 1 : 0);
+process.exit(fail?1:0);

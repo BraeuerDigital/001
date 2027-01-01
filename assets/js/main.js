@@ -84,8 +84,30 @@ const paketKey = new URLSearchParams(location.search).get("paket");
 const paket = paketKey && Object.hasOwn(PAKETE, paketKey) ? PAKETE[paketKey] : null;
 if (message && paket && !message.value) message.value = `Ich interessiere mich für ${paket}.\n\n`;
 
+/* Explizite Übergabe aus der Projektnotiz: nur tab-lokal, einmalig, maximal 15 Minuten.
+   Keine freie Eingabe in URL, Netzwerk, HTML oder Analytics. */
+if (message) {
+  const wantsNote = new URLSearchParams(location.search).get("notiz") === "1";
+  try {
+    const raw = sessionStorage.getItem("bd-project-note-v1");
+    sessionStorage.removeItem("bd-project-note-v1");
+    const data = raw && JSON.parse(raw);
+    if (wantsNote && !message.value && data && typeof data.note === "string" && data.note.length <= 6000 &&
+        Number.isFinite(data.at) && Date.now() >= data.at && Date.now() - data.at < 15 * 60 * 1000) {
+      message.value = data.note;
+    }
+  } catch { /* Kein Zugriff auf lokalen Speicher: reguläre Kontaktseite bleibt nutzbar. */ }
+  if(wantsNote) {
+    const clean = new URL(location.href);
+    clean.searchParams.delete("notiz");
+    history.replaceState(null, "", clean.pathname + clean.search + clean.hash);
+  }
+}
+
+
 /* Kontaktformular: bereitet nur eine E-Mail im eigenen Mailprogramm vor, es werden keine Daten übertragen */
 const form = $("#contact-form");
+if (form) form.querySelector("button[type=submit]").disabled = false;
 if (form) form.addEventListener("submit", (e) => {
   e.preventDefault();
   const d = new FormData(form);
