@@ -46,74 +46,61 @@ for (const f of pages) {
 }
 
 console.log("== Leistungsseite: Monatsangebote");
-const lv = visible(L);
-const graph = jsonld(L);
-const desc = decode(L.match(/<meta name="description" content="([^"]+)"/)[1]);
-const og = decode(L.match(/<meta property="og:description" content="([^"]+)"/)[1]);
-for (const [id, [name, price]] of Object.entries(PLANS)) {
-  const art = (L.match(new RegExp(`<article class="plan" id="${id}">([\\s\\S]*?)</article>`)) || [])[1];
-  check(!!art, `${name}: Angebot vorhanden (#${id})`);
-  if (!art) continue;
-  check(art.includes(`<h3 class="plan-name sr-only">${name}</h3>`) && art.includes(`id="kartenname-${id}">${name}</span>`), `${name}: Name einheitlich`);
-  check(art.includes(`<span class="amt">${price}</span> <span class="cur">€</span> <span class="per">/ Monat</span>`), `${name}: ${price} € / Monat`);
-  check(art.includes(`href="#umfang-${id}"`), `${name}: Kartenlink führt ohne JavaScript zum vollständigen Umfang`);
-  const panel = (L.match(new RegExp(`<section class="plan-more" id="umfang-${id}"[^>]*>([\\s\\S]*?)</section>`)) || [])[1];
-  check(panel?.includes(`kontakt.html?paket=${id}#contact-form`), `${name}: Anfrage führt zum Kontaktformular mit Angebot`);
-  check(lv.includes(`${name} kostet ${price} €`), `${name}: FAQ nennt ${price} €`);
-  check(desc.includes(`${name} (${price} €)`) && og.includes(`${name} (${price} €)`), `${name}: Meta- und OG-Beschreibung nennen ${price} €`);
-  const svc = graph.find((n) => n["@id"] === `https://braeuer.digital/leistungen.html#${id}`);
-  const want = price.toFixed(2);
-  check(svc?.name === name && svc?.offers?.price === want && svc?.offers?.priceSpecification?.price === want && svc?.offers?.priceCurrency === "EUR" && svc?.offers?.priceSpecification?.referenceQuantity?.unitCode === "MON", `${name}: JSON-LD ${want} EUR pro Monat`);
+const lv=visible(L), graph=jsonld(L);
+const desc=decode(L.match(/<meta name="description" content="([^"]+)"/)[1]);
+const og=decode(L.match(/<meta property="og:description" content="([^"]+)"/)[1]);
+const care=L.slice(L.indexOf('<section id="betreuung"'),L.indexOf('<section id="vergleich"'));
+const pv=visible(care), compare=visible(section(L,"vergleich"));
+for(const [id,[name,price]] of Object.entries(PLANS)){
+ const card=(L.match(new RegExp(`<a class="bd-care__card"[^>]*id="${id}"[^>]*>([\\s\\S]*?)</a>`))||[])[1];
+ check(!!card,`${name}: eigene Monatskarte vorhanden`);
+ check(card?.includes(`class="bd-care__name">${name}</span>`),`${name}: Name einheitlich`);
+ check(card?.includes(`class="bd-care__price">${price} <span>€</span>`),`${name}: ${price} € / Monat`);
+ check(L.includes(`href="#umfang-${id}" data-care-toggle="${id}"`),`${name}: Link zu Details ohne JavaScript`);
+ const panel=section(L,"umfang-"+id);
+ check(panel.includes(`kontakt.html?paket=${id}#contact-form`),`${name}: direkte Kontaktübergabe`);
+ check(lv.includes(`${name} kostet`) && lv.includes(`${price} € pro Monat`),`${name}: FAQ nennt ${price} €`);
+ check(desc.includes(`${name} (${price} €)`)&&og.includes(`${name} (${price} €)`),`${name}: Meta/OG-Preis konsistent`);
+ const svc=graph.find(n=>n["@id"]===`https://braeuer.digital/leistungen.html#${id}`),want=price.toFixed(2);
+ check(svc?.name===name&&svc?.offers?.price===want&&svc?.offers?.priceSpecification?.price===want&&svc?.offers?.priceCurrency==="EUR"&&svc?.offers?.priceSpecification?.referenceQuantity?.unitCode==="MON",`${name}: JSON-LD EUR pro Monat`);
 }
-const plans = L.slice(L.indexOf('id="monatlich"'), L.indexOf('id="faq"'));
-const pv = visible(plans);
-check((plans.match(/<article class="plan"/g) || []).length === 3, "genau drei öffentliche Monatsangebote");
-const compare = visible(L.slice(L.indexOf('<div class="plan-compare '), L.indexOf('<div class="plan-rules">')));
-for (const value of ["Core", "Service", "Focus", "27 €", "73 €", "137 €", "Hosting + HTTPS", "Monatlicher Kurzcheck", "30 Min.", "75 Min.", "Gezielte Optimierung"]) {
-  check(compare.includes(value), `Vergleichstabelle: ${value}`);
-}
-for (const must of ["Hosting für eine Website inklusive HTTPS", "Keine Inhaltsänderungen und keine manuelle Pflege", "Kein Kundenportal", "Monatlicher Kurzcheck der wichtigsten Seiten und Kontaktwege", "Bis zu 30 Minuten für Änderungen an bestehenden Inhalten", "Öffnungszeiten aktualisieren, ein Bild austauschen oder einen Link korrigieren", "Insgesamt bis zu 75 Minuten für Pflege und gezielte Optimierung", "kein zusätzliches 30-Minuten-Kontingent", "Anfrageweg auf dem Handy verbessern", "für die lokale Suche schärfen", "Die Abstimmung zählt zum Zeitbudget", "Abstimmung und Analyse zählen zum Zeitbudget", "nicht in den Folgemonat übertragen", "Neue Seiten, größere Umbauten und Änderungen an 3D-Szenen", "Externe Domain- oder Anbietergebühren sind nicht automatisch enthalten"]) {
-  check(pv.includes(must), `Monatsangebote: „${must}“`);
-}
-check(!/Rabatt|Ersparnis|Mindest(?:vertrags)?laufzeit|Kündigungsfrist|Reaktionszeit|<s>|<del>/i.test(L), "keine Streichpreise, Rabatte oder unbestätigten Vertragsbedingungen");
-const impressum = visible(read("impressum.html"));
-check(/Kleinunternehmerregelung/.test(impressum) ? /§ 19 UStG/.test(lv) : !/§ 19 UStG/.test(lv), "Umsatzsteuerhinweis passt zum Impressum");
+check((care.match(/class="bd-care__card"/g)||[]).length===3,"genau drei Monatsangebote");
+for(const v of ["Core","Service","Focus","27 €","73 €","137 €","Hosting + HTTPS","Monatlicher Kurzcheck","30 Min.","75 Min.","Gezielte Optimierung"])check(compare.includes(v),"Vergleich: "+v);
+for(const must of ["Hosting für eine Website inklusive HTTPS","Keine Inhaltsänderungen und keine manuelle Pflege","Kein Kundenportal","Monatlicher Kurzcheck der wichtigsten Seiten und Kontaktwege","Bis zu 30 Minuten für Änderungen an bestehenden Inhalten","Öffnungszeiten aktualisieren, ein Bild austauschen oder einen Link korrigieren","Insgesamt bis zu 75 Minuten für Pflege und gezielte Optimierung","kein zusätzliches 30-Minuten-Kontingent","Anfrageweg auf dem Handy verbessern","für die lokale Suche schärfen","Die Abstimmung zählt zum Zeitbudget","Abstimmung und Analyse zählen zum Zeitbudget","nicht in den Folgemonat übertragen","Neue Seiten, größere Umbauten und Änderungen an 3D-Szenen","Externe Domain- oder Anbietergebühren sind nicht automatisch enthalten"])check(pv.includes(must),"Monatsangebote: "+must);
+check(!/Rabatt|Ersparnis|Mindest(?:vertrags)?laufzeit|Kündigungsfrist|Reaktionszeit|<s>|<del>/i.test(L),"keine unbestätigten Vertragsbedingungen");
+check(/Kleinunternehmerregelung/.test(visible(read("impressum.html")))?/§ 19 UStG/.test(lv):!/§ 19 UStG/.test(lv),"Umsatzsteuerhinweis passt zum Impressum");
 
-console.log("== Leistungsseite: Website-Angebote, Bereitstellung, Demos");
-const web = section(L, "websites");
-const offerIds = Object.keys(OFFERS);
-for (const [i, id] of offerIds.entries()) {
-  const name = OFFERS[id];
-  const art = [...web.matchAll(/<article class="chapter([^"]*)" id="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)].find((m) => m[2] === id);
-  check(art?.[3]?.includes(`<h3 id="angebot-${id}">${name}</h3>`) && art[1].includes("flow-reverse") === (i % 2 === 1), `${name}: eigenes Kapitel, Spalten seitenversetzt`);
-  check(art && /class="o-for chapter-hook"/.test(art[3]) && /class="o-diff chapter-scope"/.test(art[3]) && /<details class="acc o-more">/.test(art[3]), `${name}: Einstieg und Details erst auf Wunsch`);
-  check(art && /<div class="chapter-details flow-side">/.test(art[3]) && art[3].includes(`kontakt.html?paket=${id === "erlebnis-3d" ? "3d" : id}#contact-form`), `${name}: eigener Leistungsumfang und Kontaktübergabe`);
+console.log("== Leistungsseite: vier bestätigte Webdesign-Angebote");
+const web=L.slice(L.indexOf('<section class="chapter" id="kompakt"'),L.indexOf('<div class="bd-next-project'));
+const scope={kompakt:["Bis zu sechs Inhaltsabschnitte","Eine gebündelte Korrekturrunde"],praesenz:["Bis zu sechs Inhaltsseiten","Navigation","Anfrageformular","Zwei gebündelte Korrekturrunden"],dynamik:["Bis zu drei individuell geplante Animationen oder Interaktionen","Normale Hover-Effekte zählen nicht"],"erlebnis-3d":["Ein geeignetes, von dir geliefertes 3D-Modell","Interaktive Ansicht zum Drehen und Zoomen mit statischer Alternative","Individuelle Modellierung, weitere Szenen und Konfiguratoren separat"]};
+for(const [index,[id,name]] of Object.entries(OFFERS).entries()){
+ const art=section(L,id),param=id==="erlebnis-3d"?"3d":id;
+ check(art.includes(`<h2 id="h-${id}">${name}</h2>`) && art.startsWith(`<section class="chapter${index%2?" flip":""}"`),`${name}: Kapitel und Wechsel der Spalten`);
+ check(art.includes('class="story"')&&art.includes('class="facts"')&&art.includes('Das ist enthalten'),`${name}: Einführung, Demo und Leistungsumfang`);
+ for(const must of scope[id])check(visible(art).toLowerCase().includes(must.toLowerCase()),`${name}: ${must}`);
+ check(art.includes(`kontakt.html?paket=${param}#contact-form`)&&art.includes(`data-pick-web="${id}"`),`${name}: direkter Kontakt und unabhängige Vormerkung`);
 }
-for (const must of ["bis zu sechs Inhaltsabschnitten", "Eine gebündelte Korrekturrunde", "Bis zu sechs Inhaltsseiten mit Navigation", "Einfaches Anfrageformular", "Zwei gebündelte Korrekturrunden", "Standard für Betriebe mit mehreren Leistungen", "Bis zu drei individuell geplante Animationssequenzen oder Interaktionen", "Normale Hover-Effekte zählen nicht", "individuell kalkuliert", "mit statischer Alternative", "Individuelle Modellierung, weitere Szenen und Konfiguratoren", "Konzeption", "Individuelles, responsives Design", "Einpflegen gelieferter Texte und Bilder", "SEO-Grundlagen", "Funktionsprüfung und Livegang", "Komplette Texterstellung", "Aufwendige Bildbearbeitung", "Buchungssysteme und Shops", "Andere Sonderfunktionen", "individuelles Angebot"]) {
-  check(visible(web).includes(must), `Website-Angebote: „${must}“`);
-}
-check(!/\d\s*(?:&nbsp;)?€/.test(web), "keine erfundenen Projektpreise bei den Website-Angeboten");
-check(lv.includes("Du entscheidest, wo deine Website läuft. Ich kann sie für dich hosten. Wenn du sie lieber selbst bereitstellst, bekommst du den Quellcode und ich helfe dir bei der Einrichtung. Dann brauchst du bei mir kein Hosting-Paket."), "Bereitstellung: Text wie vorgegeben");
-check(L.indexOf('id="bereitstellung"') < L.indexOf('id="monatlich"') && !/€/.test(section(L, "bereitstellung")), "Bereitstellung steht vor den Monatsangeboten und ohne Preis");
-check(!/class="(?:d3-frame|motion-panel|chapter-media|finale-orbit|copper-veil|copper-fan)|assets\/img\/kosmos\/|ORBIT ·|Glühenden Kern/i.test(L), "Keine Orbit-Vorschauen, Lichtschleier oder Abschlusskugel eingebunden");
-check(existsSync(ROOT + "assets/img/schmuck/kupferring-640.webp") && existsSync(ROOT + "assets/img/schmuck/kupferring-1200.webp") && (L.match(/class="offer-folio offer-folio--/g)||[]).length === 4, "Schmuckmotiv lokal in zwei Größen; vier Designstudien");
-check(["immersive-3d","dynamik-demo"].every(id => leistungenIds.has(id)), "Frühere Demo-Anker bleiben bei den Paketen erreichbar");
-check(["kapitel-kompakt","kapitel-praesenz","kapitel-dynamik","kapitel-3d","offer-preview"].every(id => leistungenIds.has(id)), "bisherige Kapitel- und Vorschauanker erhalten");
-check(!/demo-3d-leuchte|dimmer|demo3d\.js/i.test(L), "bisherige Lampe kommt in keiner Leistungsansicht vor");
-for (const n of ["horizont", "horizont-1080", "horizont-mobil", "ursprung", "orbit-vorn", "orbit-seite", "orbit-kern", "orbit-himmel"]) check(existsSync(ROOT + "assets/img/kosmos/" + n + ".webp"), "Orbit-Designstudie lokal: " + n);
-check(existsSync(ROOT + "assets/js/atelier-model.js") && existsSync(ROOT + "assets/img/kosmos/orbit.glb"), "WebGL-Bundle und Orbit-Modell werden lokal bereitgestellt");
-check(!/stuhl|möbelatelier|assets\/img\/signatur\//i.test(L) && !/studio-stuhl/.test(readFileSync(ROOT + "assets/js/atelier-model.js", "utf8")), "Keine alten Stuhlmotive oder Modellreferenzen mehr");
-check(!/assets\/img\/atelier\//.test(L) && !/Raumlinie Nº|Rauchglas|Kupferskulptur|Kupferguss/.test(L), "Keine der alten Skulptur- oder Sockelansichten ist eingebunden");
-check(/id="core"[\s\S]*?class="btn ghost" href="kontakt\.html\?paket=core/.test(L) && /class="atelier-actions"><a class="btn"/.test(L), "Anfrage-Schaltflächen nutzen die unveränderten Startseiten-Klassen");
-check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L), "keine externen Einbettungen");
-for (const id of ALIASES) check(leistungenIds.has(id), `alte Sprungmarke #${id} vorhanden`);
-
+check(!/\d\s*(?:&nbsp;)?€/.test(web),"keine erfundenen Projektpreise");
+check(visible(web).includes("individuell kalkuliert"),"Website-Erstellung individuell kalkuliert");
+check(pv.includes("Du bekommst den Quellcode, und ich helfe dir bei der Einrichtung. Dann brauchst du bei mir kein Hosting-Paket."),"Eigenbereitstellung bleibt möglich");
+check(care.indexOf('id="bereitstellung"') < care.indexOf('class="bd-care__tiles"'),"Bereitstellung steht vor Monatskarten");
+check(care.includes("kontakt.html?paket=selbst#contact-form"),"Eigene Bereitstellung führt zur Kontaktseite");
+check(!/class="(?:d3-frame|motion-panel|chapter-media|finale-orbit|copper-veil|copper-fan)|assets\/img\/kosmos\/|ORBIT ·|Glühenden Kern/i.test(L),"keine verworfenen Motive");
+check(existsSync(ROOT+"assets/img/leistungen-3d/seide.webp")&&existsSync(ROOT+"assets/img/leistungen-3d/monogramm.webp"),"Logo und Seide lokal");
+check((web.match(/class="feature-stage compact-stage/g)||[]).length===4,"vier unterschiedliche Demos");
+check(['hc-client','hc-open','hc-layer-menu','depth-stage'].every(id=>leistungenIds.has(id))&&(L.match(/data-hc-plane=/g)||[]).length===3,"3D hinter dem Klick: drei Schichten und lokale Demo");
+check(L.includes('data-note-contact')&&L.includes('href="kontakt.html#contact-form"'),"Projektnotiz und allgemeine Anfrage separat");
+check(!/demo-3d-leuchte|dimmer|demo3d\.js|stuhl|möbelatelier|assets\/img\/signatur\//i.test(L),"keine alten Stuhl-/Lampenmotive");
+check(!/(?:src|href)="https?:\/\/(?!braeuer\.digital)/.test(L),"keine externen Einbettungen");
+check(!/ style="|<script>(?!\s*$)|<style>|data:font\/woff2/.test(L),"CSP: keine eingebetteten Skripte/Styles/Fonts");
+check(!/name="robots" content="noindex/.test(L) && L.includes('rel="canonical" href="https://braeuer.digital/leistungen.html"'),"Produktions-Kanonik vorhanden, Host-Indexierung durch nginx");
+for(const id of [...ALIASES,"immersive-3d","dynamik-demo","kapitel-kompakt","kapitel-praesenz","kapitel-dynamik","kapitel-3d","offer-preview","monatlich"])check(leistungenIds.has(id),"alte Sprungmarke #"+id+" vorhanden");
+for(const href of ["index.html","leistungen.html","ueber-mich.html","kontakt.html#contact-form","impressum.html","datenschutz.html"])check(L.includes(`href="${href}"`),"Navigation/Rechtliches: "+href);
 console.log("== FAQ und strukturierte Daten");
-const faqNode = graph.find((n) => n["@type"] === "FAQPage");
-const faqHtml = [...L.matchAll(/<details class="acc q"><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)].map(([, q, a]) => [text(q), text(a)]);
-check(faqNode && faqNode.mainEntity.length === faqHtml.length && faqHtml.length > 0, `FAQ: ${faqHtml.length} Fragen sichtbar und im JSON-LD`);
-faqHtml.forEach(([q, a], i) => { const e = faqNode?.mainEntity[i]; check(e?.name === q && e?.acceptedAnswer?.text === a, `FAQ wortgleich im JSON-LD: „${q}“`); });
-for (const id of Object.keys(OFFERS)) check(graph.some((n) => n["@id"] === `https://braeuer.digital/leistungen.html#${id}` && !n.offers), `JSON-LD: Website-Angebot #${id} ohne Preisangabe`);
-
+const faqNode=graph.find(n=>n["@type"]==="FAQPage");
+const faqHtml=[...L.matchAll(/<details><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)].map(([,q,a])=>[text(q),text(a)]);
+check(faqNode&&faqNode.mainEntity.length===faqHtml.length&&faqHtml.length===11,`FAQ: ${faqHtml.length} Fragen sichtbar und im JSON-LD`);
+faqHtml.forEach(([q,a],i)=>{const e=faqNode?.mainEntity[i];check(e?.name===q&&e?.acceptedAnswer?.text===a,`FAQ wortgleich: ${q}`)});
+for(const id of Object.keys(OFFERS))check(graph.some(n=>n["@id"]===`https://braeuer.digital/leistungen.html#${id}`&&!n.offers),"JSON-LD: Website-Angebot ohne Preisangabe #"+id);
 console.log(`\nErgebnis: ${pass} bestanden, ${fail} fehlgeschlagen`);
-process.exit(fail ? 1 : 0);
+process.exit(fail?1:0);

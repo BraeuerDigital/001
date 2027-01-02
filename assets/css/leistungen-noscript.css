@@ -1,0 +1,3 @@
+.logo-light,.demo-controls{pointer-events:none}.demo-controls{display:none!important}.compact-card-scene,.story{opacity:1!important;transform:none!important}
+.universe:not([data-flight-built]) .flight-layer{visibility:visible}
+html{scroll-behavior:auto}

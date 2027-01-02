@@ -48,6 +48,16 @@ check_type /assets/fonts/Inter-Regular.woff2 'font/woff2'
 # 3D-Demo wird per import() nachgeladen und steht nicht im HTML
 expect_status 200 /assets/js/atelier-model.js
 check_type /assets/js/atelier-model.js '(application|text)/javascript'
+expect_status 200 /assets/css/leistungen-2027.css
+check_type /assets/css/leistungen-2027.css 'text/css'
+expect_status 200 /assets/js/leistungen-2027.js
+check_type /assets/js/leistungen-2027.js '(application|text)/javascript'
+expect_status 200 /assets/img/leistungen-3d/monogramm.webp
+check_type /assets/img/leistungen-3d/monogramm.webp 'image/webp'
+expect_status 200 /assets/img/leistungen-3d/seide-780.webp
+check_type /assets/img/leistungen-3d/seide-780.webp 'image/webp'
+expect_status 404 /docs/abnahme/leistungen-3d.html
+
 check_type /favicon.png 'image/png'
 check_type /apple-touch-icon.png 'image/png'
 check_type /robots.txt 'text/plain'

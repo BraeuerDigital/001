@@ -28,6 +28,7 @@ jobs:
         run: |
           npx --yes html-validate@11.28.0 ./*.html
           node --check assets/js/main.js
+          node --check assets/js/leistungen-2027.js
           node -e '
             const fs=require("fs");
             for (const f of fs.readdirSync(".").filter(f=>f.endsWith(".html"))) {
@@ -38,6 +39,7 @@ jobs:
             }
             console.log("JSON-LD gültig, keine Inline-Styles/-Skripte");'
           node tests/content-check.mjs
+          node tests/seo-geo-security.mjs
 
       - name: Docker-Image bauen
         run: |
